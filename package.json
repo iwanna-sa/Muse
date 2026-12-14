@@ -1,0 +1,28 @@
+{
+  "name": "muse",
+  "version": "0.1.0-dev.1",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.21.3",
+  "engines": {
+    "node": "24.24.0",
+    "npm": "11.21.3"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "lint": "biome lint apps packages scripts test",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "node --test test/*.test.mjs",
+    "build": "npm run build -w @muse/contracts && npm run build -w @muse/api && npm run build -w @muse/web && npm run build -w @muse/mobile",
+    "smoke": "node scripts/smoke.mjs",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build && npm run smoke"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "@types/node": "24",
+    "@biomejs/biome": "2.3.14"
+  }
+}

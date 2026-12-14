@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const host = '127.0.0.1';
+const require = createRequire(import.meta.url);
+
+async function freePort() {
+  const probe = createServer();
+  probe.listen(0, host);
+  await once(probe, 'listening');
+  const { port } = probe.address();
+  probe.close();
+  await once(probe, 'close');
+  return String(port);
+}
+
+async function probe(cwd, args, path, verify) {
+  const port = await freePort();
+  const child = spawn(process.execPath, args, {
+    cwd,
+    stdio: 'inherit',
+    env: { ...process.env, PORT: port },
+  });
+  try {
+    const url = `http://${host}:${port}${path}`;
+    for (let i = 0; i < 100; i++) {
+      assert.equal(child.exitCode, null, `${cwd} stopped before readiness`);
+      const response = await fetch(url, { signal: AbortSignal.timeout(3000) }).catch((error) => {
+        if (error.cause?.code !== 'ECONNREFUSED') throw error;
+      });
+      if (response) {
+        assert.equal(response.status, 200);
+        await verify(response);
+        console.log(`PASS ${cwd} ${path}`);
+        return;
+      }
+      await delay(100);
+    }
+    throw new Error(`${cwd} did not start`);
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      const closed = once(child, 'close');
+      child.kill();
+      await closed;
+    }
+  }
+}
+
+await probe('apps/api', ['dist/main.js'], '/health', async (response) => {
+  assert.deepEqual(await response.json(), { service: 'Muse', status: 'ok' });
+});
+await probe(
+  'apps/web',
+  [require.resolve('next/dist/bin/next'), 'start', '-H', host],
+  '/',
+  async (response) => {
+    assert.match(await response.text(), /<h1>Muse<\/h1>/);
+  },
+);
+const mobile = 'apps/mobile/dist';
+const metadata = JSON.parse(readFileSync(`${mobile}/metadata.json`, 'utf8'));
+for (const platform of ['android', 'ios']) {
+  const file = metadata.fileMetadata[platform].bundle;
+  assert.ok(statSync(`${mobile}/${file}`).size > 0);
+  console.log(`PASS ${platform} JS bundle`);
+}

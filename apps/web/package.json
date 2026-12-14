@@ -1,0 +1,21 @@
+{
+  "name": "@muse/web",
+  "version": "0.1.0-dev.1",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build --webpack",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@muse/contracts": "0.1.0-dev.1",
+    "next": "16.5.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "19",
+    "@types/react-dom": "19"
+  }
+}
