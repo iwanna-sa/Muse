@@ -24,5 +24,6 @@ jobs:
       - run: npm install --global --ignore-scripts npm@11.21.3
       - run: npm ci --ignore-scripts
       - run: npm run verify
+      - run: npm run test:gallery
       - run: npm run check -w @muse/mobile
       - run: npm run doctor -w @muse/mobile

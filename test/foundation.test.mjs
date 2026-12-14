@@ -21,7 +21,14 @@ test('liveness response contains no environment or account data', () => {
 });
 
 test('all workspaces stay private and do not run install hooks', () => {
-  for (const directory of ['.', 'apps/mobile', 'apps/web', 'apps/api', 'packages/contracts']) {
+  for (const directory of [
+    '.',
+    'apps/mobile',
+    'apps/web',
+    'apps/api',
+    'packages/contracts',
+    'packages/design',
+  ]) {
     const manifest = JSON.parse(readFileSync(`${directory}/package.json`, 'utf8'));
     assert.equal(manifest.private, true);
     for (const hook of ['preinstall', 'install', 'postinstall', 'prepare']) {
