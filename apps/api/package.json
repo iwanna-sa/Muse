@@ -1,0 +1,19 @@
+{
+  "name": "@muse/api",
+  "version": "0.1.0-dev.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@muse/contracts": "0.1.0-dev.1",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  }
+}
