@@ -35,7 +35,7 @@ async function probe(cwd, args, path, verify) {
       });
       if (response) {
         assert.equal(response.status, 200);
-        await verify(response);
+        await verify(response, url);
         console.log(`PASS ${cwd} ${path}`);
         return;
       }
@@ -58,8 +58,12 @@ await probe(
   'apps/web',
   [require.resolve('next/dist/bin/next'), 'start', '-H', host],
   '/',
-  async (response) => {
+  async (response, url) => {
     assert.match(await response.text(), /<h1>Muse<\/h1>/);
+    if (process.argv.includes('--gallery')) {
+      const { checkGallery } = await import('./gallery.mjs');
+      await checkGallery(url);
+    }
   },
 );
 const mobile = 'apps/mobile/dist';
