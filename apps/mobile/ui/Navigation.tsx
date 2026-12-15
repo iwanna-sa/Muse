@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  stageName,
   access,
   account,
   categories,
@@ -37,6 +38,7 @@ import {
 } from '@muse/design';
 import { Label, styles, useDisplay } from './Components';
 import { useSession } from './Session';
+import { Directory, Auth, Blocks } from './Screens';
 import { Artwork } from './Artwork';
 
 const glyphs = {
@@ -60,13 +62,17 @@ export default function Navigation() {
   }
   const url = `/${parts.map(encodeURIComponent).join('/')}${options.toString() ? `?${options}` : ''}`;
   const route = resolveRoute(url);
-  const { name, item } = route;
+  const { name, item, screen, review } = route;
+  const auth = screen && screen.id <= 'S04';
+  const isolated =
+    name === 'directory' || auth || review || screen?.stage === 'future' || screen?.internal;
+
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const usable = width - insets.left - insets.right;
   const compact = usable < 600;
   const gap = compact ? 12 : 16;
-  const inner = usable - (compact ? 32 : 120);
+  const inner = usable - (compact ? 32 : isolated ? 48 : 120);
   const { isDark, colors, t: common, locale } = useDisplay();
   const { role, changeRole, saved, toggle, offsets, prefs, select } = useSession();
   const t = navText[locale];
@@ -74,7 +80,7 @@ export default function Navigation() {
   const [pending, setPending] = useState<string>();
   const [query, setQuery] = useState(route.query);
   const guard = access(route, role, 'native');
-  const home = name === 'home';
+  const home = name === 'home' && !review;
   const feedTab = feed.some((x) => x === name);
   const items = visibleItems(route, saved);
   const count = Math.min(columns(usable), Math.max(items.length, 1));
@@ -85,7 +91,7 @@ export default function Navigation() {
   }
   const back = useCallback(() => {
     if (router.canGoBack()) router.back();
-    else router.replace(fallback(resolveRoute(url)));
+    else router.replace(fallback(resolveRoute(url)) as Href);
   }, [url]);
   useFocusEffect(
     useCallback(() => {
@@ -194,6 +200,8 @@ export default function Navigation() {
     </View>
   );
   function content() {
+    if (guard === 'signedIn') return entry('home');
+    if (guard === 'reviewOnly') return entry('directory');
     if (guard === 'denied') return <Label>{t.noAccess}</Label>;
     if (guard === 'member')
       return (
@@ -202,6 +210,9 @@ export default function Navigation() {
           {button(t.continue, () => changeRole('member'))}
         </>
       );
+    if (name === 'directory') return <Directory go={go} />;
+    if (auth) return <Auth screen={screen} go={go} width={inner} review={!!review} />;
+    if (name === 'preview' || name === 'notifications') return null;
     if (item)
       return (
         <View style={{ gap: 16 }}>
@@ -210,6 +221,7 @@ export default function Navigation() {
           {bookmark(item)}
         </View>
       );
+    if (name === 'library' && (review || items.length === 0)) return null;
     if (name === 'search')
       return (
         <>
@@ -220,15 +232,7 @@ export default function Navigation() {
         </>
       );
     if (name === 'create') return <View style={styles.row}>{createKinds.map(entry)}</View>;
-    if (createKinds.some((x) => x === name))
-      return (
-        <>
-          <Label>
-            {t.compose} · {t.preview}
-          </Label>
-          {entry('create')}
-        </>
-      );
+    if (createKinds.some((x) => x === name)) return null;
     if (name === 'settings') return preferences;
     if (name === 'profile')
       return (
@@ -238,7 +242,7 @@ export default function Navigation() {
           {entry('notifications')}
         </View>
       );
-    if (name === 'missing' || name === 'notifications')
+    if (name === 'missing')
       return (
         <>
           <Label>{t.empty}</Label>
@@ -311,7 +315,7 @@ export default function Navigation() {
     >
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       <View style={{ flexDirection: 'row', flex: 1 }}>
-        {!compact && (
+        {!compact && !isolated && (
           <View style={{ width: 72, borderRightWidth: 1, borderColor: colors.border }}>
             <ScrollView contentContainerStyle={{ alignItems: 'center', gap: 8, paddingTop: 12 }}>
               <Label variant="Title">m.</Label>
@@ -343,7 +347,11 @@ export default function Navigation() {
                 />
               </Pressable>
             )}
-            {compact ? (
+            {isolated ? (
+              <View style={{ flex: 1 }}>
+                <Label>{review && !screen?.internal ? screen?.id : 'muse.'}</Label>
+              </View>
+            ) : compact ? (
               <View style={{ flex: 1 }}>
                 <Label variant="Section">muse.</Label>
               </View>
@@ -354,7 +362,13 @@ export default function Navigation() {
               setPending(undefined);
               setPanel(true);
             })}
-            {compact ? icon('notifications') : account.map((key) => icon(key))}
+            {isolated
+              ? button(locale === 'en' ? 'TH' : 'EN', () =>
+                  select('locale', locale === 'en' ? 'th' : 'en'),
+                )
+              : compact
+                ? icon('notifications')
+                : account.map((key) => icon(key))}
           </View>
           {feedTab && (
             <ScrollView
@@ -367,12 +381,34 @@ export default function Navigation() {
               )}
             </ScrollView>
           )}
-          {compact && searchBox}
-          {!feedTab && <Label variant="Title">{name === 'results' ? route.query : t[name]}</Label>}
+          {((compact && !isolated) ||
+            (review && ['search', 'results', 'explore'].includes(name))) &&
+            searchBox}
+          {!auth && !screen?.internal && (!feedTab || review) && (
+            <Label variant="Title">
+              {name === 'results'
+                ? route.query
+                : screen && (review || name === 'preview')
+                  ? screen[locale]
+                  : t[name]}
+            </Label>
+          )}
+          {screen && guard === 'allow' && (
+            <View testID={`screen-${screen.id}`} style={{ gap: 12 }}>
+              {review && (
+                <Label variant="Caption" style={{ color: colors.muted }}>
+                  {stageName(screen, locale)}
+                </Label>
+              )}
+              {!auth && (
+                <Blocks variant={name} screen={screen} go={go} review={!!review} width={inner} />
+              )}
+            </View>
+          )}
           {content()}
         </ScrollView>
       </View>
-      {compact && (
+      {!isolated && compact && (
         <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: colors.border }}>
           {tabs.map((key) => icon(key, true))}
         </View>
@@ -401,6 +437,7 @@ export default function Navigation() {
             </View>
             <Label variant="Section">{t.prefs}</Label>
             {preferences}
+            {entry('directory')}
             {button(t.close, () => setPanel(false))}
           </ScrollView>
         </SafeAreaView>

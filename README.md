@@ -1,6 +1,6 @@
 # Muse
 
-Phase 3 · CP3.3 · Responsive navigation
+Phase 3 · CP3.4 · Screen directory
 
 The web and mobile apps open a navigation demo with local sample designs. No real accounts or production data are involved.
 
@@ -26,6 +26,15 @@ npm run verify
 The verification command runs lint, strict type checks, tests, production builds and smoke tests. It builds the shared package before the clients and API. The smoke tests start local servers on temporary loopback ports, check the API and rendered web page, then verify both Expo bundle files. They do not produce signed native binaries.
 
 After verification, use separate terminals for the development commands above. Visit http://localhost:3000 or http://127.0.0.1:3001/health. Start the Expo client on a compatible simulator or device. Rebuild contracts after editing shared code. After editing the API run `npm run build -w @muse/api` before restarting. The API reads PORT from the process environment and defaults to 3001. No external service or account key is needed.
+
+## Try the screen directory
+
+Choose **Demo → Screen directory** on web or Expo, or open http://localhost:3000/directory. Search by ID, Thai title or English title, then open a card and use Back. Direct links such as `/directory/S02` and `muse://directory/S34` also work as review entries. See the [screen matrix](docs/checkpoints/CP_03_04.md) for all IDs and product paths.
+
+- Try `/welcome` and `/auth/sign-in` as Guest. Use the language button to switch between English and Thai. Theme changes are in Demo. The password control reveals a fixed, fictional string. No account information is requested or sent.
+- The directory uses sample content even for member views. Product routes still require the appropriate demo role. S26 and S36 are isolated states. Future concepts (S37–S47) require the directory.
+- S48–S53 are web-only. Open **Demo → Admin** to inspect the internal mock and five unapproved proposals. The in-memory selector is only for design review and offers no production authorization.
+- Run `npm run test:directory` after a production build. The browser setup below also applies to this check.
 
 ## Try the navigation demo
 
@@ -57,9 +66,10 @@ npm run build
 npm run smoke
 npm run test:gallery
 npm run test:navigation
+npm run test:directory
 npm run check -w @muse/mobile
 npm run doctor -w @muse/mobile
 npm audit
 ```
 
-The final three checks require network access. Review [known dependency risks and local evidence](docs/checkpoints/CP_03_03.md) before release. Dependencies use a committed lockfile and automatic lifecycle scripts are disabled. Keep local credentials out of this workspace.
+The final three checks require network access. Review [known dependency risks and local evidence](docs/checkpoints/CP_03_04.md) before release. Dependencies use a committed lockfile and automatic lifecycle scripts are disabled. Keep local credentials out of this workspace.

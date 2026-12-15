@@ -1,6 +1,12 @@
 # Muse changelog
 
-## Unreleased · CP3.3
+## Unreleased · CP3.4
+
+- Added a bilingual screen directory with grouped search, direct entry and return navigation on web and Expo.
+- Added local mock screens, including welcome and sign-in with fixed sample credentials, plus visibly separated future and internal review entries.
+- Added route, access and browser coverage in CI. No new dependencies, account services or external assets.
+
+## CP3.3
 
 - Added a compact bottom bar, adaptive rail, search, direct entry and back/close behavior on web and Expo.
 - Shared route checks, local illustrated fixtures, and mock roles. The web-only admin preview is restricted separately.
