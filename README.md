@@ -1,8 +1,8 @@
 # Muse
 
-Phase 3 · CP3.2 · Design system
+Phase 3 · CP3.3 · Responsive navigation
 
-The web and mobile entry points open an interactive component gallery. Product screens and authentication are outside this checkpoint.
+The web and mobile apps open a navigation demo with local sample designs. No real accounts or production data are involved.
 
 | Workspace | Purpose | Development command |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ The web and mobile entry points open an interactive component gallery. Product s
 | apps/mobile | Expo and React Native | `npm start -w @muse/mobile` |
 | apps/api | NestJS liveness probe | `npm start -w @muse/api` |
 | packages/contracts | Shared TypeScript exports | `npm run build -w @muse/contracts` |
-| packages/design | Palette, typography, preferences, component states and EN/TH copy | `npm run typecheck -w @muse/design` |
+| packages/design | Tokens, EN/TH labels, navigation policy and demo artwork | `npm run typecheck -w @muse/design` |
 
 ## Set up
 
@@ -27,14 +27,23 @@ The verification command runs lint, strict type checks, tests, production builds
 
 After verification, use separate terminals for the development commands above. Visit http://localhost:3000 or http://127.0.0.1:3001/health. Start the Expo client on a compatible simulator or device. Rebuild contracts after editing shared code. After editing the API run `npm run build -w @muse/api` before restarting. The API reads PORT from the process environment and defaults to 3001. No external service or account key is needed.
 
+## Try the navigation demo
+
+Open the web root or Expo. The bottom bar shows five destinations below 600 logical pixels. At larger widths a rail adds templates, resources, notifications and settings. Use the search box to search the local fixtures. Try `dark dashboard`, open a result, then use Back. Browser Back and Escape close the active demo dialog before leaving the screen.
+
+- The **Demo** menu changes language, theme and the in-memory guest/member role. The web demo also offers an admin role. Roles and saves reset on reload. A URL cannot grant access.
+- Try `/explore`, `/ideas/juniper`, `/templates/sora`, `/search/results?q=dark%20dashboard`, `/library`, `/settings` and the web-only `/admin/moderation`.
+- The Expo Router entry point uses the `muse` scheme. Open `muse://ideas/juniper` with a development build that registers it. On Android test the system Back action. On iOS open a card from the feed and swipe back. In Expo Go, use the development server URL with the `/--/ideas/juniper` suffix.
+- Demo roles only exercise navigation. The preview does not request credentials, write to a service or implement publishing and moderation workflows.
+
 ## Try the component gallery
 
-1. After setup, run `npm run dev -w @muse/web` and open http://localhost:3000/ or run `npm start -w @muse/mobile` and open the Expo project.
+1. After setup, run `npm run dev -w @muse/web` and open http://localhost:3000/design-system or choose **Demo → Design system** on either platform.
 2. Choose Light, Dark or System and EN or TH. Reload to check persistence. When storage is unavailable, changes last for the current session.
 3. Use Compare to view both palettes. Wide screens show them side by side. Narrow screens stack them.
 4. Try the nine button states, edit the error field, toggle the switches and checkboxes, and open the sample card dialog. Saving only changes the local preview. No entered email is sent or persisted.
 
-For browser regression checks, run `npm run test:gallery` after the production build. It launches the installed Chrome browser through Playwright Core. Set `CHROME_PATH` to a Chromium executable if Chrome is unavailable.
+For browser regression checks, run `npm run test:gallery` and `npm run test:navigation` after the production build. It launches the installed Chrome browser through Playwright Core. Set `CHROME_PATH` to a Chromium executable if Chrome is unavailable.
 
 Inter and Noto Sans Thai load from installed packages without a font CDN. See the [Inter](apps/web/public/licenses/inter.txt) and [Noto Sans Thai](apps/web/public/licenses/noto-sans-thai.txt) notices. Keep these notices with distributions.
 
@@ -47,9 +56,10 @@ npm test
 npm run build
 npm run smoke
 npm run test:gallery
+npm run test:navigation
 npm run check -w @muse/mobile
 npm run doctor -w @muse/mobile
 npm audit
 ```
 
-The final three checks require network access. Review [known dependency risks and local evidence](docs/checkpoints/CP_03_02.md) before release. Dependencies use a committed lockfile and automatic lifecycle scripts are disabled. Keep local credentials out of this workspace.
+The final three checks require network access. Review [known dependency risks and local evidence](docs/checkpoints/CP_03_03.md) before release. Dependencies use a committed lockfile and automatic lifecycle scripts are disabled. Keep local credentials out of this workspace.

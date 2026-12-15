@@ -6,6 +6,9 @@ import { NotoSansThai_400Regular as th400 } from '@expo-google-fonts/noto-sans-t
 import { NotoSansThai_500Medium as th500 } from '@expo-google-fonts/noto-sans-thai/500Medium';
 import { NotoSansThai_600SemiBold as th600 } from '@expo-google-fonts/noto-sans-thai/600SemiBold';
 import { NotoSansThai_700Bold as th700 } from '@expo-google-fonts/noto-sans-thai/700Bold';
+import { Stack, router } from 'expo-router';
+import Feather from '@expo/vector-icons/Feather';
+import { Session, useSession } from './ui/Session';
 import { product } from '@muse/contracts';
 import {
   buttonStates,
@@ -47,7 +50,17 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function App() {
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const system = useColorScheme();
-  const [fonts, fontError] = useFonts({ en400, en500, en600, en700, th400, th500, th600, th700 });
+  const [fonts, fontError] = useFonts({
+    ...Feather.font,
+    en400,
+    en500,
+    en600,
+    en700,
+    th400,
+    th500,
+    th600,
+    th700,
+  });
   useEffect(() => {
     AsyncStorage.multiGet(['muse.theme', 'muse.locale'])
       .then((entries) => {
@@ -65,7 +78,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <Display.Provider value={{ isDark, locale: prefs.locale, fonts }}>
-        <Gallery prefs={prefs} select={select} />
+        <Session prefs={prefs} select={select}>
+          <Stack screenOptions={{ headerShown: false, gestureEnabled: true }} />
+        </Session>
       </Display.Provider>
     </SafeAreaProvider>
   );
@@ -99,13 +114,9 @@ function Choice({
     </Pressable>
   );
 }
-function Gallery({
-  prefs,
-  select,
-}: {
-  prefs: Preferences;
-  select: <K extends keyof Preferences>(key: K, value: Preferences[K]) => void;
-}) {
+export function Gallery() {
+  const { prefs, select } = useSession();
+  const localeName = prefs.locale === 'th' ? 'ย้อนกลับ' : 'Back';
   const [compare, setCompare] = useState(false);
   const display = useContext(Display);
   const { isDark, colors, t } = useDisplay();
@@ -123,6 +134,14 @@ function Gallery({
         contentContainerStyle={{ padding: 16, gap: 16 }}
       >
         <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={localeName}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          >
+            <Feather name="arrow-left" size={24} color={colors.text} />
+          </Pressable>
           <Label variant="Title">{product}</Label>
           <Label style={{ color: colors.muted }}>{t.gallery}</Label>
         </View>

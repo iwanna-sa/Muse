@@ -1,0 +1,399 @@
+.shell {
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  --space: 24px;
+  --edge: 72px;
+  --gap: 16px;
+  --chrome: 48px;
+}
+html:lang(th) .shell[lang="en"] {
+  visibility: hidden;
+}
+.shell a {
+  color: inherit;
+  text-decoration: none;
+}
+.shell main {
+  max-width: none;
+  margin-left: var(--edge);
+  padding: 0 var(--space) 64px;
+}
+.shell h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.shell nav {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--edge);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  border-right: 1px solid var(--border);
+  padding: 8px 0;
+  overflow: auto;
+  z-index: 3;
+}
+.shell .mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  letter-spacing: -1px;
+  font-size: 28px;
+  width: 48px;
+  height: 44px;
+}
+.shell .nav-link,
+.shell .square {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--chrome);
+  height: var(--chrome);
+  padding: 0;
+  border-radius: 12px;
+}
+.shell .nav-link:hover,
+.shell .square:hover,
+.shell .nav-link[aria-current] {
+  background: var(--surface);
+}
+.shell .nav-link[aria-current] svg {
+  stroke-width: 2.8;
+}
+.shell .square[aria-pressed="true"] {
+  color: var(--accent);
+}
+.shell header {
+  padding: 0;
+  display: block;
+}
+.tools,
+.find,
+.pills,
+.heading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.tools {
+  padding: 12px 0;
+  margin: 0 -12px 24px;
+  gap: 0;
+}
+.find {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--surface);
+  padding-right: 16px;
+  gap: 0;
+}
+.find:focus-within {
+  outline: 2px solid var(--focus);
+}
+.shell .find input {
+  flex: 1;
+  width: 0;
+  outline: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.shell .find input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.shell .demo-chip {
+  margin: 0 8px;
+  font-size: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  padding: 0 12px;
+}
+.pills {
+  flex-wrap: wrap;
+  margin: 0 0 24px;
+}
+.pills button,
+.chip,
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  background: var(--surface);
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  font-weight: 500;
+}
+.streams .chip,
+.filters .chip {
+  min-width: 112px;
+}
+.pills button:hover,
+.shell .chip:hover,
+.shell .demo-chip:hover,
+.shell article .square:hover {
+  background: var(--hover);
+}
+.pills button[aria-pressed="true"],
+.shell .chip[aria-current] {
+  color: var(--onSelected);
+  background: var(--selected);
+}
+.shell .cta {
+  background: var(--accent);
+  color: var(--onAccent);
+}
+.shell .cta:hover {
+  background: var(--accentHover);
+}
+.heading {
+  margin-bottom: 20px;
+}
+.heading h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.shell .notice {
+  margin: 24px auto;
+  max-width: 620px;
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 24px;
+}
+.shell .notice button,
+.shell .notice a {
+  border: 1px solid var(--border);
+}
+.shell .notice p,
+.shell .detail p {
+  margin-bottom: 16px;
+}
+.shell .notice .pills:last-child {
+  margin-bottom: 0;
+}
+.masonry {
+  display: flex;
+  gap: var(--gap);
+}
+.stack {
+  width: 0;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+.masonry article {
+  position: relative;
+}
+.idea,
+.artwork,
+.idea strong,
+.idea small {
+  display: block;
+}
+.artwork {
+  width: 100%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  border-radius: 12px;
+}
+.idea {
+  min-height: 100%;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.idea:hover .artwork {
+  filter: brightness(0.94);
+}
+.idea strong,
+.idea small {
+  padding-right: 52px;
+}
+.idea strong {
+  margin-top: 8px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.idea small {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  min-height: 28px;
+}
+.shell article .square {
+  background: var(--surface);
+}
+.masonry .square {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+}
+.detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  max-width: 924px;
+  margin: auto;
+}
+.detail .artwork {
+  max-width: 54%;
+}
+.shell dialog h3 {
+  margin: 24px 0 16px;
+}
+.shell dialog h3:first-of-type {
+  margin-top: 8px;
+  padding-right: 40px;
+}
+.shell dialog .close {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+.shell dialog a {
+  margin: 0 8px 8px 0;
+}
+@media (min-width: 1600px) {
+  .shell {
+    --space: 32px;
+    --gap: 24px;
+  }
+}
+@media (max-width: 839px) {
+  .shell {
+    --chrome: 44px;
+  }
+  .tools {
+    margin: 0 -8px 24px;
+  }
+  .shell .demo-chip {
+    margin: 0 4px;
+  }
+  .shell .detail {
+    flex-wrap: wrap;
+  }
+  .detail .artwork {
+    max-width: 100%;
+  }
+}
+@media (max-width: 599px) {
+  .shell {
+    --edge: 0px;
+    --space: 16px;
+    --gap: 12px;
+  }
+  .shell main {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  .shell nav {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    flex-direction: row;
+    gap: 0;
+    width: auto;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+    padding: 6px 0 calc(8px + env(safe-area-inset-bottom));
+  }
+  .shell .nav-link {
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    height: 52px;
+    gap: 3px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .shell .nav-link[aria-current] {
+    font-weight: 600;
+    background: var(--bg);
+  }
+  .shell .nav-link[aria-current] svg {
+    fill: var(--hover);
+  }
+  .shell .mark {
+    margin-right: auto;
+    font-size: 20px;
+    width: auto;
+    padding: 0 10px;
+  }
+  .shell .tools {
+    padding: 8px 0;
+    margin-bottom: 12px;
+  }
+  .shell .find {
+    margin-bottom: 16px;
+  }
+  .shell .find input {
+    font-size: 16px;
+  }
+  .streams,
+  .filters {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-bottom: 16px;
+    padding: 4px;
+    margin-left: -4px;
+    margin-right: -4px;
+  }
+  .streams .chip,
+  .filters .chip {
+    min-width: calc((100% - 16px) / 3);
+    flex-shrink: 0;
+    padding: 0 6px;
+  }
+  .shell .heading h2 {
+    font-size: 24px;
+  }
+  .shell .notice {
+    padding: 16px;
+  }
+  .shell dialog {
+    padding: 16px;
+  }
+  .idea strong,
+  .idea small {
+    padding-right: 48px;
+  }
+}
+@media (max-width: 359px) {
+  .shell {
+    --gap: 8px;
+  }
+  .shell .nav-link {
+    font-size: 11px;
+  }
+  .shell .demo-chip {
+    padding: 0 8px;
+  }
+}
+
+.tools search {
+  flex: 1;
+  min-width: 0;
+}
+@media (min-width: 600px) {
+  .shell nav a {
+    flex-shrink: 0;
+  }
+}
