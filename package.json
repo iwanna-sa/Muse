@@ -17,6 +17,7 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "node --test test/*.test.mjs",
     "build": "npm run build -w @muse/contracts && npm run build -w @muse/api && npm run build -w @muse/web && npm run build -w @muse/mobile",
+    "test:navigation": "node scripts/smoke.mjs --navigation",
     "test:gallery": "node scripts/smoke.mjs --gallery",
     "smoke": "node scripts/smoke.mjs",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build && npm run smoke"

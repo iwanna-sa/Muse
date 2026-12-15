@@ -1,6 +1,12 @@
 # Muse changelog
 
-## Unreleased · CP3.2
+## Unreleased · CP3.3
+
+- Added a compact bottom bar, adaptive rail, search, direct entry and back/close behavior on web and Expo.
+- Shared route checks, local illustrated fixtures, and mock roles. The web-only admin preview is restricted separately.
+- Preserved the CP3.2 component gallery at /design-system. Added navigation regression checks to CI.
+
+## CP3.2
 
 - Added the shared Muse color, typography and state definitions plus English and Thai labels.
 - Added interactive component galleries to Next.js and Expo with persisted theme and language, comparison views and storage fallback.

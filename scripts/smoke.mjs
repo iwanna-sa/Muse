@@ -60,9 +60,13 @@ await probe(
   '/',
   async (response, url) => {
     assert.match(await response.text(), /<h1>Muse<\/h1>/);
+    if (process.argv.includes('--navigation')) {
+      const { checkNavigation } = await import('./navigation.mjs');
+      await checkNavigation(url);
+    }
     if (process.argv.includes('--gallery')) {
       const { checkGallery } = await import('./gallery.mjs');
-      await checkGallery(url);
+      await checkGallery(new URL('/design-system', url).href);
     }
   },
 );

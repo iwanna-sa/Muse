@@ -25,5 +25,6 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run verify
       - run: npm run test:gallery
+      - run: npm run test:navigation
       - run: npm run check -w @muse/mobile
       - run: npm run doctor -w @muse/mobile

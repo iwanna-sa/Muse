@@ -1,0 +1,435 @@
+import Feather from '@expo/vector-icons/Feather';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useCallback, useState } from 'react';
+import {
+  BackHandler,
+  Modal,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  access,
+  account,
+  categories,
+  columns,
+  createKinds,
+  detail,
+  fallback,
+  feed,
+  navText,
+  partition,
+  paths,
+  rail,
+  resolveRoute,
+  results,
+  tabs,
+  themes,
+  visibleItems,
+  type Destination,
+  type Idea,
+} from '@muse/design';
+import { Label, styles, useDisplay } from './Components';
+import { useSession } from './Session';
+import { Artwork } from './Artwork';
+
+const glyphs = {
+  home: 'home',
+  explore: 'compass',
+  create: 'plus',
+  library: 'bookmark',
+  profile: 'user',
+  templates: 'grid',
+  resources: 'layers',
+  notifications: 'bell',
+  settings: 'settings',
+} as const;
+export default function Navigation() {
+  const params = useLocalSearchParams();
+  const parts = Array.isArray(params.slug) ? params.slug : [];
+  const options = new URLSearchParams();
+  for (const key of ['q', 'type', 'platform']) {
+    const value = params[key];
+    if (typeof value === 'string') options.set(key, value);
+  }
+  const url = `/${parts.map(encodeURIComponent).join('/')}${options.toString() ? `?${options}` : ''}`;
+  const route = resolveRoute(url);
+  const { name, item } = route;
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const usable = width - insets.left - insets.right;
+  const compact = usable < 600;
+  const gap = compact ? 12 : 16;
+  const inner = usable - (compact ? 32 : 120);
+  const { isDark, colors, t: common, locale } = useDisplay();
+  const { role, changeRole, saved, toggle, offsets, prefs, select } = useSession();
+  const t = navText[locale];
+  const [panel, setPanel] = useState(false);
+  const [pending, setPending] = useState<string>();
+  const [query, setQuery] = useState(route.query);
+  const guard = access(route, role, 'native');
+  const home = name === 'home';
+  const feedTab = feed.some((x) => x === name);
+  const items = visibleItems(route, saved);
+  const count = Math.min(columns(usable), Math.max(items.length, 1));
+  const w = Math.floor((inner - (count - 1) * gap) / count);
+  function go(path: string) {
+    setPanel(false);
+    if (path !== url) router.navigate(path as Href);
+  }
+  const back = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace(fallback(resolveRoute(url)));
+  }, [url]);
+  useFocusEffect(
+    useCallback(() => {
+      const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (home && !router.canGoBack()) return false;
+        back();
+        return true;
+      });
+      return () => listener.remove();
+    }, [home, back]),
+  );
+  function button(label: string, action: () => void, active = false) {
+    return (
+      <Pressable
+        key={label}
+        accessibilityRole="button"
+        accessibilityState={{ selected: active }}
+        onPress={action}
+        style={[s.chip, { backgroundColor: active ? colors.selected : colors.surface }]}
+      >
+        <Label style={{ color: active ? colors.onSelected : colors.text }}>{label}</Label>
+      </Pressable>
+    );
+  }
+  const entry = (key: Destination) => button(t[key], () => go(paths[key]), name === key);
+  function icon(key: keyof typeof glyphs, bottom = false) {
+    const on = key === 'home' ? feedTab : key === name;
+    return (
+      <Pressable
+        key={key}
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        accessibilityLabel={t[key]}
+        onPress={() => go(paths[key])}
+        style={[
+          s.icon,
+          bottom
+            ? { flex: 1, minHeight: 60 }
+            : { width: 48, backgroundColor: on ? colors.surface : colors.bg },
+        ]}
+      >
+        <Feather name={glyphs[key]} size={24} color={colors.text} />
+        {bottom && (
+          <Label variant="Caption" style={{ fontSize: usable < 360 ? 11 : 12 }}>
+            {t[key]}
+          </Label>
+        )}
+      </Pressable>
+    );
+  }
+  function bookmark(idea: Idea) {
+    const on = saved.includes(idea.id);
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        accessibilityLabel={`${on ? t.saved : t.save} ${idea.title}`}
+        style={[s.icon, { backgroundColor: colors.surface, width: 44 }]}
+        onPress={() => {
+          if (role === 'guest') {
+            setPending(idea.id);
+            setPanel(true);
+          } else toggle(idea.id);
+        }}
+      >
+        <Feather
+          name={on ? 'check' : 'bookmark'}
+          size={22}
+          color={on ? colors.accent : colors.text}
+        />
+      </Pressable>
+    );
+  }
+  const preferences = (
+    <View style={styles.row}>
+      {themes.map((mode) =>
+        button(common[mode], () => select('theme', mode), prefs.theme === mode),
+      )}
+      {(['en', 'th'] as const).map((code) =>
+        button(code.toUpperCase(), () => select('locale', code), locale === code),
+      )}
+      {entry('gallery')}
+    </View>
+  );
+  const searchBox = (
+    <View style={[s.find, { backgroundColor: colors.surface }]}>
+      <Pressable
+        style={s.icon}
+        accessibilityRole="button"
+        accessibilityLabel={t.search}
+        onPress={() => go(results(query))}
+      >
+        <Feather name="search" size={22} color={colors.text} />
+      </Pressable>
+      <TextInput
+        value={query}
+        autoFocus={name === 'search'}
+        onChangeText={setQuery}
+        returnKeyType="search"
+        accessibilityLabel={t.search}
+        onSubmitEditing={() => go(results(query))}
+        placeholder={usable < 360 ? t.short : t.placeholder}
+        placeholderTextColor={colors.muted}
+        style={{ flex: 1, minHeight: 48, fontSize: 14, color: colors.text }}
+      />
+    </View>
+  );
+  function content() {
+    if (guard === 'denied') return <Label>{t.noAccess}</Label>;
+    if (guard === 'member')
+      return (
+        <>
+          <Label>{t.memberOnly}</Label>
+          {button(t.continue, () => changeRole('member'))}
+        </>
+      );
+    if (item)
+      return (
+        <View style={{ gap: 16 }}>
+          <Artwork item={item} width={Math.min(430, inner)} />
+          <Label variant="Section">{item.title}</Label>
+          {bookmark(item)}
+        </View>
+      );
+    if (name === 'search')
+      return (
+        <>
+          <Label variant="Section">{t.popular}</Label>
+          <View style={styles.row}>
+            {['dark dashboard', 'wellness', 'calendar'].map((q) => button(q, () => go(results(q))))}
+          </View>
+        </>
+      );
+    if (name === 'create') return <View style={styles.row}>{createKinds.map(entry)}</View>;
+    if (createKinds.some((x) => x === name))
+      return (
+        <>
+          <Label>
+            {t.compose} · {t.preview}
+          </Label>
+          {entry('create')}
+        </>
+      );
+    if (name === 'settings') return preferences;
+    if (name === 'profile')
+      return (
+        <View style={styles.row}>
+          {entry('library')}
+          {entry('settings')}
+          {entry('notifications')}
+        </View>
+      );
+    if (name === 'missing' || name === 'notifications')
+      return (
+        <>
+          <Label>{t.empty}</Label>
+          {entry('home')}
+        </>
+      );
+    return (
+      <>
+        {name === 'explore' && (
+          <View style={styles.row}>
+            {entry('screens')}
+            {entry('templates')}
+            {entry('resources')}
+            {entry('search')}
+          </View>
+        )}
+        {(feedTab || name === 'screens' || name === 'mobile' || name === 'web') && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8 }}
+          >
+            {categories.map((key) => (key === 'home' ? button(t.all, () => go('/')) : entry(key)))}
+          </ScrollView>
+        )}
+        {items.length === 0 ? (
+          <>
+            <Label>{t.empty}</Label>
+            {entry('explore')}
+          </>
+        ) : (
+          <View style={{ flexDirection: 'row', gap }}>
+            {partition(items, count).map((col) => (
+              <View key={col[0]?.id} style={{ width: w, gap }}>
+                {col.map((idea) => (
+                  <View key={idea.id} style={{ gap: 8 }}>
+                    <Pressable
+                      accessibilityRole="link"
+                      accessibilityLabel={idea.title}
+                      onPress={() => go(detail(idea))}
+                    >
+                      <Artwork item={idea} width={w} />
+                    </Pressable>
+                    <View style={styles.row}>
+                      <Pressable
+                        style={{ flex: 1, minHeight: 44 }}
+                        accessibilityRole="link"
+                        onPress={() => go(detail(idea))}
+                      >
+                        <Label>{idea.title}</Label>
+                        <Label variant="Caption" style={{ color: colors.muted }}>
+                          {t[idea.kind]} · Muse Studio
+                        </Label>
+                      </Pressable>
+                      {bookmark(idea)}
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ))}
+          </View>
+        )}
+      </>
+    );
+  }
+  return (
+    <SafeAreaView
+      onLayout={() => SplashScreen.hide()}
+      style={{ backgroundColor: colors.bg, flex: 1 }}
+    >
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <View style={{ flexDirection: 'row', flex: 1 }}>
+        {!compact && (
+          <View style={{ width: 72, borderRightWidth: 1, borderColor: colors.border }}>
+            <ScrollView contentContainerStyle={{ alignItems: 'center', gap: 8, paddingTop: 12 }}>
+              <Label variant="Title">m.</Label>
+              {rail.map((key) => icon(key))}
+            </ScrollView>
+          </View>
+        )}
+        <ScrollView
+          key={url}
+          contentOffset={{ x: 0, y: offsets.get(url) ?? 0 }}
+          onScroll={(e) => offsets.set(url, e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={64}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={{ padding: compact ? 16 : 24, gap: 16 }}
+        >
+          <View style={[styles.row, { flexWrap: 'nowrap' }]}>
+            {!home && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={name === 'create' ? t.close : t.back}
+                style={s.icon}
+                onPress={back}
+              >
+                <Feather
+                  name={name === 'create' ? 'x' : 'arrow-left'}
+                  size={22}
+                  color={colors.text}
+                />
+              </Pressable>
+            )}
+            {compact ? (
+              <View style={{ flex: 1 }}>
+                <Label variant="Section">muse.</Label>
+              </View>
+            ) : (
+              searchBox
+            )}
+            {button(t.demo, () => {
+              setPending(undefined);
+              setPanel(true);
+            })}
+            {compact ? icon('notifications') : account.map((key) => icon(key))}
+          </View>
+          {feedTab && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {feed.map((key) =>
+                button(key === 'home' ? t.forYou : t[key], () => go(paths[key]), name === key),
+              )}
+            </ScrollView>
+          )}
+          {compact && searchBox}
+          {!feedTab && <Label variant="Title">{name === 'results' ? route.query : t[name]}</Label>}
+          {content()}
+        </ScrollView>
+      </View>
+      {compact && (
+        <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: colors.border }}>
+          {tabs.map((key) => icon(key, true))}
+        </View>
+      )}
+      <Modal visible={panel} transparent onRequestClose={() => setPanel(false)}>
+        <SafeAreaView style={{ flex: 1, justifyContent: 'center', padding: 16 }}>
+          <View
+            style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.32 }]}
+          />
+          <ScrollView
+            style={{ flexGrow: 0, backgroundColor: colors.bg, borderRadius: 16 }}
+            contentContainerStyle={{ gap: 16, padding: 20 }}
+          >
+            <Label variant="Section">{pending ? t.memberOnly : t.roles}</Label>
+            <View style={styles.row}>
+              {(['guest', 'member'] as const).map((key) =>
+                button(
+                  t[key],
+                  () => {
+                    changeRole(key, pending);
+                    setPanel(false);
+                  },
+                  role === key,
+                ),
+              )}
+            </View>
+            <Label variant="Section">{t.prefs}</Label>
+            {preferences}
+            {button(t.close, () => setPanel(false))}
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+const s = StyleSheet.create({
+  icon: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    minHeight: 48,
+    minWidth: 44,
+    borderRadius: 12,
+  },
+  chip: {
+    minHeight: 48,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 12,
+  },
+  find: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 999,
+    paddingRight: 12,
+  },
+});

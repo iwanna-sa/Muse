@@ -419,3 +419,7 @@ dialog::backdrop {
     flex-grow: 1;
   }
 }
+.brand a {
+  color: inherit;
+  text-decoration: none;
+}
