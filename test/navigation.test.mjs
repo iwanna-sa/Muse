@@ -4,6 +4,7 @@ import {
   access,
   columns,
   fixtures,
+  fallback,
   detail,
   resolveRoute,
   results,
@@ -58,4 +59,11 @@ test('search round-trips complete Unicode points and replaces broken input', () 
   const value = `${'a'.repeat(99)}🌱`;
   assert.equal(resolveRoute(results(value)).query, value);
   assert.equal(resolveRoute(results('\uD800')).query, '�');
+});
+
+test('direct project creation falls back to Library, other creation forms to Create', () => {
+  assert.equal(fallback(resolveRoute('/projects/new')), '/library');
+  for (const path of ['/create/post?type=idea', '/create/asset?type=template']) {
+    assert.equal(fallback(resolveRoute(path)), '/create');
+  }
 });

@@ -56,6 +56,19 @@ export async function checkNavigation(url) {
     await page.locator('.detail[data-idea=sora]').waitFor();
     await page.keyboard.press('Escape');
     await page.locator('.masonry [data-idea=sora]').waitFor();
+    // A real history entry takes precedence over S28's direct-entry fallback.
+    await visit('/create');
+    await page.locator('[data-guard=member] .cta').click();
+    await page.locator('a[href="/projects/new"]').click();
+    await page.waitForURL('**/projects/new');
+    await page.locator('.heading button').click();
+    await page.waitForURL('**/create');
+    await visit('/projects/new');
+    await page.locator('[data-guard=member] .cta').click();
+    await page.locator('[data-demo=member]').waitFor();
+    await page.locator('.heading button').click();
+    await page.waitForURL((entry) => entry.pathname !== '/projects/new');
+    assert.equal(new URL(page.url()).pathname, '/library');
     assert.deepEqual(errors, []);
     console.log(
       'PASS navigation across 8 widths, touch, keyboard, history, layers, guards and deep links',

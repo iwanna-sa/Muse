@@ -149,6 +149,7 @@ export function fallback(route: Route) {
   if (['screens', 'search', 'mobile', 'web', 'templates', 'resources'].includes(route.name))
     return paths.explore;
   if (['settings'].includes(route.name)) return paths.profile;
+  if (route.name === 'project') return paths.library;
   if (createKinds.some((x) => x === route.name)) return paths.create;
   return paths.home;
 }
