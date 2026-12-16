@@ -11,7 +11,7 @@ export default async function Page({
   const { path = [] } = await params;
   const values = await searchParams;
   const search = new URLSearchParams();
-  for (const key of ['platform', 'q', 'type']) {
+  for (const key of ['platform', 'q', 'type', 'draft', 'facet']) {
     const value = values[key];
     if (typeof value === 'string') search.set(key, value);
   }

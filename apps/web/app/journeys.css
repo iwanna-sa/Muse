@@ -1,0 +1,63 @@
+.journey {
+  display: grid;
+  gap: 14px;
+  max-width: 680px;
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+}
+.journey .pills,
+.journey p {
+  margin-bottom: 0;
+}
+.journey small,
+.draft-art p {
+  color: var(--muted);
+}
+.journey button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.journey .cta:disabled {
+  color: var(--muted);
+  background: var(--surface);
+}
+.journey .record h3 {
+  margin-block: 8px;
+}
+.journey .record button {
+  background: var(--bg);
+  margin-top: 12px;
+}
+.shell dialog:has([data-step="template"]) {
+  width: min(520px, 92vw);
+}
+.draft-art {
+  max-width: 420px;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 8px;
+}
+.shell [data-mock] {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 0 12px;
+  display: block;
+}
+.shell .detail .save-text {
+  display: flex;
+  gap: 8px;
+}
+.shell .detail .save-text svg {
+  flex-shrink: 0;
+}
+.shell .detail div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shell .idea small {
+  overflow-wrap: anywhere;
+}
+.guest-links {
+  margin-block: 12px;
+}

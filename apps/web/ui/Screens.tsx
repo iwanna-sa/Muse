@@ -199,7 +199,14 @@ export function Blocks({ variant, locale, go, screen, review }: PageProps) {
     </section>
   );
 }
-export function Auth({ locale, screen, go, review, back }: PageProps & { back: () => void }) {
+export function Auth({
+  locale,
+  screen,
+  go,
+  review,
+  back,
+  signIn,
+}: PageProps & { back: () => void; signIn: () => void }) {
   const t = authText(locale);
   const { id } = screen;
   const welcome = id === 'S01',
@@ -210,7 +217,7 @@ export function Auth({ locale, screen, go, review, back }: PageProps & { back: (
   const [agree, setAgree] = useState(false);
   const [sent, setSent] = useState(false);
   const to = (id: string) => go(review ? demoPath(id) : samplePath(id));
-  const enter = () => to('S05');
+  const enter = () => (review ? to('S05') : signIn());
   return (
     <div className={welcome ? 'auth welcome' : 'auth'}>
       <div className="collage">
@@ -286,6 +293,7 @@ export function Auth({ locale, screen, go, review, back }: PageProps & { back: (
             )}
             <button
               type="button"
+              data-auth=""
               disabled={signup && !agree}
               className="cta"
               onClick={() => (recovery ? setSent(true) : enter())}

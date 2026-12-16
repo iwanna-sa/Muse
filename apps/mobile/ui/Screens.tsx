@@ -27,7 +27,7 @@ type ActionProps = {
   primary?: boolean;
   disabled?: boolean;
 };
-function Action({ text, onPress, selected, primary, disabled }: ActionProps) {
+export function Action({ text, onPress, selected, primary, disabled }: ActionProps) {
   const { colors } = useDisplay();
   return (
     <Pressable
@@ -155,7 +155,7 @@ function Collage({ width }: { width: number }) {
     </View>
   );
 }
-export function Auth({ screen, review, go, width }: PageProps) {
+export function Auth({ screen, review, go, width, signIn }: PageProps & { signIn: () => void }) {
   const { locale, colors } = useDisplay();
   const t = authText(locale);
   const login = screen.id === 'S02',
@@ -167,7 +167,7 @@ export function Auth({ screen, review, go, width }: PageProps) {
   function to(id: string) {
     go(review ? demoPath(id) : samplePath(id));
   }
-  const enter = () => to('S05');
+  const enter = () => (review ? to('S05') : signIn());
   const muted = { color: colors.muted, textAlign: 'center' } as const;
   const field = (label: string, value: string, toggle = false) => (
     <View
