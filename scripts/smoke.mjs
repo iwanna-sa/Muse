@@ -60,6 +60,10 @@ await probe(
   '/',
   async (response, url) => {
     assert.match(await response.text(), /<h1>Muse<\/h1>/);
+    if (process.argv.includes('--journeys')) {
+      const { checkJourneys } = await import('./journeys.mjs');
+      await checkJourneys(url);
+    }
     if (process.argv.includes('--directory')) {
       const { checkDirectory } = await import('./directory.mjs');
       await checkDirectory(url);

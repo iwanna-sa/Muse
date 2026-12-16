@@ -1,6 +1,6 @@
 # Muse
 
-Phase 3 · CP3.4 · Screen directory
+Phase 3 · CP3.5 · Interactive mock journeys
 
 The web and mobile apps open a navigation demo with local sample designs. No real accounts or production data are involved.
 
@@ -11,6 +11,26 @@ The web and mobile apps open a navigation demo with local sample designs. No rea
 | apps/api | NestJS liveness probe | `npm start -w @muse/api` |
 | packages/contracts | Shared TypeScript exports | `npm run build -w @muse/contracts` |
 | packages/design | Tokens, EN/TH labels, navigation policy and demo artwork | `npm run typecheck -w @muse/design` |
+
+## Start Muse on mobile
+
+From the repository root, with Node 24.24.0 and npm 11.21.3 installed, run
+
+```sh
+npm ci --ignore-scripts
+npm run build -w @muse/contracts
+npm start -w @muse/mobile
+```
+
+Open the Expo project on a compatible device or simulator. To try web in parallel, run `npm run dev -w @muse/web` in another terminal and open http://localhost:3000. No API server or credentials are needed for these journeys.
+
+## Try the app
+
+- Open an idea, select Save, log in with the sample account, choose a collection or create one, then open Library. The saved card displays the selected collection. Select the bookmark on a feed card for quick save or removal as a member.
+- Open Demo → Welcome or use the sign-in link from a member-only screen. Try the language and theme options. All sign-in options simulate a local member and never ask for credentials.
+- Search for `dark dashboard`, choose Filters → Mobile → Apply filters, open Sora, preview the template and close. Go back to the same filtered results or clear the filter.
+- Choose Create → Idea, edit the sample and save a draft. Reopen it through Library → My drafts. Save changes to update that draft.
+- Only theme and locale preferences persist. Reloading or switching roles clears the mock session. Use fictional examples only. The screen directory remains available for design review.
 
 ## Set up
 
@@ -67,9 +87,10 @@ npm run smoke
 npm run test:gallery
 npm run test:navigation
 npm run test:directory
+npm run test:journeys
 npm run check -w @muse/mobile
 npm run doctor -w @muse/mobile
 npm audit
 ```
 
-The final three checks require network access. Review [known dependency risks and local evidence](docs/checkpoints/CP_03_04.md) before release. Dependencies use a committed lockfile and automatic lifecycle scripts are disabled. Keep local credentials out of this workspace.
+The final three checks require network access. Review [known dependency risks and local evidence](docs/checkpoints/CP_03_05.md) before release. Dependencies use a committed lockfile and automatic lifecycle scripts are disabled. Keep local credentials out of this workspace.

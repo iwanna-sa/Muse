@@ -1,6 +1,26 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ActionSheet, Product } from './Journeys';
+import {
+  initial as initialSession,
+  journey,
+  authText,
+  journeyCopy,
+  readFacet,
+  filtered,
+  isInteractive,
+  defaultCollection,
+  type Sheet,
+} from '@muse/design';
+import {
+  useReducer,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   access,
   account,
@@ -98,9 +118,10 @@ export default function Navigation({ initial }: { initial: string }) {
   const isolated =
     index || auth || review || screen?.stage === 'future' || screen?.stage === 'proposed';
   const [prefs, setPrefs] = useState<Preferences>({ locale: 'en', theme: 'system' });
-  const [role, setRole] = useState<Role>('guest');
-  const [saved, setSaved] = useState<string[]>([]);
-  const [pending, setPending] = useState<string>();
+  const [state, dispatch] = useReducer(journey, initialSession);
+  const { role } = state;
+  const saved = state.saved.map((m) => m.id);
+  const [pending, setPending] = useState<{ idea: Idea; step: Sheet }>();
   const [width, setWidth] = useState(1440);
   const [filter, setFilter] = useState('');
   const [query, setQuery] = useState(route.query);
@@ -177,19 +198,22 @@ export default function Navigation({ initial }: { initial: string }) {
   function entry(key: Destination) {
     return link(paths[key], t[key]);
   }
-  function openDemo(id?: string) {
-    setPending(id);
+  function openDemo() {
     history.pushState({ panel: true }, '', location.href);
     dialog.current?.showModal();
   }
-  function toggle(id: string) {
-    if (role === 'guest') openDemo(id);
-    else setSaved((old) => (old.includes(id) ? old.filter((key) => key !== id) : [...old, id]));
+  function show(idea: Idea, step: Sheet) {
+    setPending({ idea, step });
+    openDemo();
+  }
+  function toggle(idea: Idea) {
+    if (role === 'guest') show(idea, 'login');
+    else if (item) show(idea, 'select');
+    else if (saved.includes(idea.id)) dispatch({ type: 'remove', id: idea.id });
+    else dispatch({ type: 'save', id: idea.id, collection: defaultCollection });
   }
   function changeRole(next: Role) {
-    if (next !== role) setSaved([]);
-    if (pending && next !== 'guest') setSaved([pending]);
-    setRole(next);
+    dispatch({ type: 'role', role: next });
     dialog.current?.close();
   }
   function saveButton(idea: Idea) {
@@ -197,16 +221,21 @@ export default function Navigation({ initial }: { initial: string }) {
     return (
       <button
         type="button"
-        className="square"
+        data-save={idea.id}
+        className={item ? 'save-text cta' : 'square'}
         aria-label={`${on ? t.saved : t.save} ${idea.title}`}
         aria-pressed={on}
-        onClick={() => toggle(idea.id)}
+        onClick={() => toggle(idea)}
       >
         <Icon name="library" filled={on} />
+        {item && (on ? t.saved : t.save)}
       </button>
     );
   }
-  const items = visibleItems(route, saved);
+  const items = filtered(
+    visibleItems(route, saved),
+    name === 'results' && !review ? readFacet(url) : 'all',
+  );
   const group = (destinations: readonly Destination[]) => (
     <div className="pills">{destinations.map(entry)}</div>
   );
@@ -239,6 +268,12 @@ export default function Navigation({ initial }: { initial: string }) {
       {entry('gallery')}
     </>
   );
+  const guestLinks = (
+    <div className="pills guest-links">
+      {link('/welcome', prefs.locale === 'th' ? 'ต้อนรับ' : 'Welcome')}
+      {link('/auth/sign-in', authText(prefs.locale).login)}
+    </div>
+  );
   function content() {
     if (guard === 'signedIn')
       return (
@@ -257,9 +292,13 @@ export default function Navigation({ initial }: { initial: string }) {
         <div className="notice" data-guard={guard}>
           <h2>{guard === 'denied' ? t.denied : t.memberOnly}</h2>
           {guard === 'member' ? (
-            <button type="button" className="cta" onClick={() => changeRole('member')}>
-              {t.continue}
-            </button>
+            <>
+              {' '}
+              {guestLinks}
+              <button type="button" className="cta" onClick={() => changeRole('member')}>
+                {t.continue}
+              </button>
+            </>
           ) : (
             <p>{t.noAccess}</p>
           )}
@@ -279,6 +318,10 @@ export default function Navigation({ initial }: { initial: string }) {
           go={go}
           review={!!review}
           back={back}
+          signIn={() => {
+            changeRole('member');
+            go('/onboarding', true);
+          }}
         />
       );
     if (item)
@@ -289,6 +332,9 @@ export default function Navigation({ initial }: { initial: string }) {
             <h2>{item.title}</h2>
             <p>{item.subtitle}</p>
             {saveButton(item)}
+            {!review && saved.includes(item.id) && (
+              <p>{state.saved.find((m) => m.id === item.id)?.collection}</p>
+            )}
           </div>
         </article>
       );
@@ -356,7 +402,12 @@ export default function Navigation({ initial }: { initial: string }) {
                         <>
                           <Art item={idea} />
                           <strong>{idea.title}</strong>
-                          <small>{t[idea.kind]} · Muse Studio</small>
+                          <small>
+                            {name === 'library'
+                              ? state.saved.find((m) => m.id === idea.id)?.collection
+                              : t[idea.kind]}{' '}
+                            · Muse Studio
+                          </small>
                         </>,
                         'idea',
                       )}
@@ -477,7 +528,20 @@ export default function Navigation({ initial }: { initial: string }) {
           {screen && (review || screen.stage !== 'mock') && (
             <small className="badge">{stageName(screen, prefs.locale)}</small>
           )}
-          {screen && guard === 'allow' && !auth && (
+          {!review && <small data-mock="">{journeyCopy(prefs.locale).mock}</small>}
+          {guard === 'allow' && isInteractive(route) && (
+            <Product
+              key={url}
+              url={url}
+              state={state}
+              dispatch={dispatch}
+              go={go}
+              route={route}
+              show={show}
+              locale={prefs.locale}
+            />
+          )}
+          {screen && guard === 'allow' && !auth && !isInteractive(route) && (
             <Blocks
               variant={name}
               key={url}
@@ -508,24 +572,39 @@ export default function Navigation({ initial }: { initial: string }) {
         >
           <Icon name="close" />
         </button>
-        <h3 id="roles">{pending ? t.memberOnly : t.roles}</h3>
-        <div className="pills">
-          {roles.map((key) => (
-            <button
-              key={key}
-              type="button"
-              data-role={key}
-              aria-pressed={role === key}
-              onClick={() => changeRole(key)}
-            >
-              {t[key]}
-            </button>
-          ))}
-        </div>
-        <h3>{t.prefs}</h3>
-        {preferences}
-        {entry('directory')}
-        {role === 'admin' && entry('moderation')}
+        {pending ? (
+          <ActionSheet
+            idea={pending.idea}
+            start={pending.step}
+            state={state}
+            dispatch={dispatch}
+            locale={prefs.locale}
+            go={go}
+            close={() => dialog.current?.close()}
+          />
+        ) : (
+          <>
+            <h3 id="roles">{t.roles}</h3>
+            <div className="pills">
+              {roles.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  data-role={key}
+                  aria-pressed={role === key}
+                  onClick={() => changeRole(key)}
+                >
+                  {t[key]}
+                </button>
+              ))}
+            </div>
+            {role === 'guest' && guestLinks}
+            <h3>{t.prefs}</h3>
+            {preferences}
+            {entry('directory')}
+            {role === 'admin' && entry('moderation')}
+          </>
+        )}
       </dialog>
     </div>
   );

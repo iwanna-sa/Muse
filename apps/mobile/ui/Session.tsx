@@ -1,32 +1,54 @@
-import { createContext, useContext, useState, useRef, type ReactNode } from 'react';
-import type { Preferences, Role } from '@muse/design';
+import { createContext, useContext, useReducer, useRef, type ReactNode } from 'react';
+import {
+  journey,
+  initial,
+  defaultCollection,
+  type Journey,
+  type JourneyEvent,
+  type Preferences,
+  type Role,
+} from '@muse/design';
 type Options = {
   prefs: Preferences;
   select: <K extends keyof Preferences>(key: K, value: Preferences[K]) => void;
 };
 type Demo = Options & {
+  state: Journey;
+  dispatch: (event: JourneyEvent) => void;
   role: Role;
-  changeRole: (next: Role, save?: string) => void;
+  changeRole: (next: Role) => void;
   saved: string[];
   toggle: (id: string) => void;
   offsets: Map<string, number>;
 };
 const Context = createContext<Demo | null>(null);
 export function Session({ children, ...options }: Options & { children: ReactNode }) {
-  const [role, setRole] = useState<Role>('guest');
-  const [saved, setSaved] = useState<string[]>([]);
+  const [state, dispatch] = useReducer(journey, initial);
+  const { role } = state;
+  const saved = state.saved.map((mark) => mark.id);
   const offsets = useRef(new Map<string, number>());
-  function changeRole(next: Role, save?: string) {
-    if (next !== role) setSaved(save && next !== 'guest' ? [save] : []);
-    setRole(next);
+  function changeRole(next: Role) {
+    dispatch({ type: 'role', role: next });
   }
   function toggle(id: string) {
-    if (role !== 'guest')
-      setSaved((old) => (old.includes(id) ? old.filter((key) => key !== id) : [...old, id]));
+    dispatch(
+      saved.includes(id)
+        ? { type: 'remove', id }
+        : { type: 'save', id, collection: defaultCollection },
+    );
   }
   return (
     <Context.Provider
-      value={{ ...options, role, changeRole, saved, toggle, offsets: offsets.current }}
+      value={{
+        ...options,
+        state,
+        dispatch,
+        role,
+        changeRole,
+        saved,
+        toggle,
+        offsets: offsets.current,
+      }}
     >
       {children}
     </Context.Provider>

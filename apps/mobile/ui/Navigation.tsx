@@ -16,6 +16,12 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   stageName,
+  filtered,
+  readFacet,
+  authText,
+  journeyCopy,
+  isInteractive,
+  type Sheet,
   access,
   account,
   categories,
@@ -39,6 +45,7 @@ import {
 import { Label, styles, useDisplay } from './Components';
 import { useSession } from './Session';
 import { Directory, Auth, Blocks } from './Screens';
+import { ActionSheet, Product } from './Journeys';
 import { Artwork } from './Artwork';
 
 const glyphs = {
@@ -56,7 +63,7 @@ export default function Navigation() {
   const params = useLocalSearchParams();
   const parts = Array.isArray(params.slug) ? params.slug : [];
   const options = new URLSearchParams();
-  for (const key of ['q', 'type', 'platform']) {
+  for (const key of ['q', 'type', 'platform', 'facet', 'draft']) {
     const value = params[key];
     if (typeof value === 'string') options.set(key, value);
   }
@@ -74,15 +81,26 @@ export default function Navigation() {
   const gap = compact ? 12 : 16;
   const inner = usable - (compact ? 32 : isolated ? 48 : 120);
   const { isDark, colors, t: common, locale } = useDisplay();
-  const { role, changeRole, saved, toggle, offsets, prefs, select } = useSession();
+  const { state, role, changeRole, saved, toggle, offsets, prefs, select } = useSession();
   const t = navText[locale];
   const [panel, setPanel] = useState(false);
-  const [pending, setPending] = useState<string>();
+  const [pending, setPending] = useState<{ idea: Idea; step: Sheet }>();
+  function show(idea: Idea, step: Sheet) {
+    setPending({ idea, step });
+    setPanel(true);
+  }
+  function close() {
+    setPanel(false);
+    setPending(undefined);
+  }
   const [query, setQuery] = useState(route.query);
   const guard = access(route, role, 'native');
   const home = name === 'home' && !review;
   const feedTab = feed.some((x) => x === name);
-  const items = visibleItems(route, saved);
+  const items = filtered(
+    visibleItems(route, saved),
+    name === 'results' && !review ? readFacet(url) : 'all',
+  );
   const count = Math.min(columns(usable), Math.max(items.length, 1));
   const w = Math.floor((inner - (count - 1) * gap) / count);
   function go(path: string) {
@@ -151,10 +169,9 @@ export default function Navigation() {
         accessibilityLabel={`${on ? t.saved : t.save} ${idea.title}`}
         style={[s.icon, { backgroundColor: colors.surface, width: 44 }]}
         onPress={() => {
-          if (role === 'guest') {
-            setPending(idea.id);
-            setPanel(true);
-          } else toggle(idea.id);
+          if (role === 'guest') show(idea, 'login');
+          else if (item) show(idea, 'select');
+          else toggle(idea.id);
         }}
       >
         <Feather
@@ -199,6 +216,12 @@ export default function Navigation() {
       />
     </View>
   );
+  const guestLinks = (
+    <View style={styles.row}>
+      {button(locale === 'th' ? 'ต้อนรับ' : 'Welcome', () => go('/welcome'))}
+      {button(authText(locale).login, () => go('/auth/sign-in'))}
+    </View>
+  );
   function content() {
     if (guard === 'signedIn') return entry('home');
     if (guard === 'reviewOnly') return entry('directory');
@@ -207,18 +230,34 @@ export default function Navigation() {
       return (
         <>
           <Label>{t.memberOnly}</Label>
+          {guestLinks}
           {button(t.continue, () => changeRole('member'))}
         </>
       );
     if (name === 'directory') return <Directory go={go} />;
-    if (auth) return <Auth screen={screen} go={go} width={inner} review={!!review} />;
+    if (auth)
+      return (
+        <Auth
+          signIn={() => {
+            changeRole('member');
+            router.replace('/onboarding' as Href);
+          }}
+          screen={screen}
+          go={go}
+          width={inner}
+          review={!!review}
+        />
+      );
     if (name === 'preview' || name === 'notifications') return null;
     if (item)
       return (
         <View style={{ gap: 16 }}>
           <Artwork item={item} width={Math.min(430, inner)} />
           <Label variant="Section">{item.title}</Label>
-          {bookmark(item)}
+          <View style={styles.row}>
+            {bookmark(item)}
+            <Label>{state.saved.find((m) => m.id === item.id)?.collection ?? t.save}</Label>
+          </View>
         </View>
       );
     if (name === 'library' && (review || items.length === 0)) return null;
@@ -294,7 +333,10 @@ export default function Navigation() {
                       >
                         <Label>{idea.title}</Label>
                         <Label variant="Caption" style={{ color: colors.muted }}>
-                          {t[idea.kind]} · Muse Studio
+                          {name === 'library'
+                            ? state.saved.find((m) => m.id === idea.id)?.collection
+                            : t[idea.kind]}{' '}
+                          · Muse Studio
                         </Label>
                       </Pressable>
                       {bookmark(idea)}
@@ -400,7 +442,15 @@ export default function Navigation() {
                   {stageName(screen, locale)}
                 </Label>
               )}
-              {!auth && (
+              {!review && (
+                <Label variant="Caption" style={{ color: colors.muted }}>
+                  {journeyCopy(locale).mock}
+                </Label>
+              )}
+              {isInteractive(route) && (
+                <Product key={url} route={route} url={url} go={go} width={inner} show={show} />
+              )}
+              {!auth && !isInteractive(route) && (
                 <Blocks variant={name} screen={screen} go={go} review={!!review} width={inner} />
               )}
             </View>
@@ -413,32 +463,47 @@ export default function Navigation() {
           {tabs.map((key) => icon(key, true))}
         </View>
       )}
-      <Modal visible={panel} transparent onRequestClose={() => setPanel(false)}>
+      <Modal visible={panel} transparent onRequestClose={close}>
         <SafeAreaView style={{ flex: 1, justifyContent: 'center', padding: 16 }}>
           <View
             style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.32 }]}
           />
           <ScrollView
             style={{ flexGrow: 0, backgroundColor: colors.bg, borderRadius: 16 }}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
             contentContainerStyle={{ gap: 16, padding: 20 }}
           >
-            <Label variant="Section">{pending ? t.memberOnly : t.roles}</Label>
-            <View style={styles.row}>
-              {(['guest', 'member'] as const).map((key) =>
-                button(
-                  t[key],
-                  () => {
-                    changeRole(key, pending);
-                    setPanel(false);
-                  },
-                  role === key,
-                ),
-              )}
-            </View>
-            <Label variant="Section">{t.prefs}</Label>
-            {preferences}
-            {entry('directory')}
-            {button(t.close, () => setPanel(false))}
+            {pending ? (
+              <ActionSheet
+                idea={pending.idea}
+                start={pending.step}
+                go={go}
+                close={close}
+                width={usable - 72}
+              />
+            ) : (
+              <>
+                <Label variant="Section">{t.roles}</Label>
+                <View style={styles.row}>
+                  {(['guest', 'member'] as const).map((key) =>
+                    button(
+                      t[key],
+                      () => {
+                        changeRole(key);
+                        setPanel(false);
+                      },
+                      role === key,
+                    ),
+                  )}
+                </View>
+                {role === 'guest' && guestLinks}
+                <Label variant="Section">{t.prefs}</Label>
+                {preferences}
+                {entry('directory')}
+              </>
+            )}
+            {button(t.close, close)}
           </ScrollView>
         </SafeAreaView>
       </Modal>

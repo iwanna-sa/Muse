@@ -1,6 +1,12 @@
 # Muse changelog
 
-## Unreleased · CP3.4
+## Unreleased · CP3.5
+
+- Connected Discover, detail, collection selection and Library through shared in-memory sample state on React Native and web.
+- Added simulated sign-in, query filters, template previews and draft creation and editing. The session clears on role change or reload.
+- Added guest entry points, bilingual mock labels and browser checks for offline fixture journeys. No new packages or credentials.
+
+## CP3.4
 
 - Added a bilingual screen directory with grouped search, direct entry and return navigation on web and Expo.
 - Added local mock screens, including welcome and sign-in with fixed sample credentials, plus visibly separated future and internal review entries.

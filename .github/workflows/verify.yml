@@ -27,5 +27,6 @@ jobs:
       - run: npm run test:gallery
       - run: npm run test:navigation
       - run: npm run test:directory
+      - run: npm run test:journeys
       - run: npm run check -w @muse/mobile
       - run: npm run doctor -w @muse/mobile
