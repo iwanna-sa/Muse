@@ -1,4 +1,5 @@
 const en = {
+  directory: 'Screen directory',
   home: 'Discover',
   explore: 'Explore',
   create: 'Create',
@@ -52,6 +53,7 @@ const en = {
   menu: 'Navigation',
 };
 const th: typeof en = {
+  directory: 'สารบัญหน้าจอ',
   home: 'ค้นพบ',
   explore: 'สำรวจ',
   create: 'สร้าง',

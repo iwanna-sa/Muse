@@ -30,6 +30,8 @@ import {
   type Role,
 } from '@muse/design';
 
+import { Art, Directory, Auth, Blocks } from './Screens';
+import { stageName } from '@muse/design';
 function Icon({ name, filled = false }: { name: keyof typeof icons; filled?: boolean }) {
   return (
     <svg
@@ -45,19 +47,6 @@ function Icon({ name, filled = false }: { name: keyof typeof icons; filled?: boo
     >
       <path d={icons[name]} />
     </svg>
-  );
-}
-function Art({ item }: { item: Idea }) {
-  // Only local static fixture artwork is encoded, never the search query or a remote URL.
-  return (
-    <span
-      aria-hidden="true"
-      className="artwork"
-      style={{
-        aspectRatio: `250/${item.height}`,
-        backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(item.svg)}")`,
-      }}
-    />
   );
 }
 function useLocation(initial: string) {
@@ -103,12 +92,17 @@ function useLocation(initial: string) {
 export default function Navigation({ initial }: { initial: string }) {
   const { url, go, back } = useLocation(initial);
   const route = resolveRoute(url);
-  const { name, item } = route;
+  const { name, item, screen, review } = route;
+  const auth = screen && screen.id <= 'S04';
+  const index = name === 'directory';
+  const isolated =
+    index || auth || review || screen?.stage === 'future' || screen?.stage === 'proposed';
   const [prefs, setPrefs] = useState<Preferences>({ locale: 'en', theme: 'system' });
   const [role, setRole] = useState<Role>('guest');
   const [saved, setSaved] = useState<string[]>([]);
   const [pending, setPending] = useState<string>();
   const [width, setWidth] = useState(1440);
+  const [filter, setFilter] = useState('');
   const [query, setQuery] = useState(route.query);
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -128,9 +122,9 @@ export default function Navigation({ initial }: { initial: string }) {
   useEffect(() => {
     dialog.current?.close();
     setQuery(route.query);
-    if (name === 'search') search.current?.focus();
+    if (name === 'search') search.current?.focus({ preventScroll: true });
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !dialog.current?.open && name !== 'home') back();
+      if (event.key === 'Escape' && !dialog.current?.open && (name !== 'home' || review)) back();
     }
     const closePanel = () => dialog.current?.close();
     window.addEventListener('popstate', closePanel);
@@ -139,7 +133,7 @@ export default function Navigation({ initial }: { initial: string }) {
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('popstate', closePanel);
     };
-  }, [name, route.query, back]);
+  }, [name, review, route.query, back]);
   function choose<K extends keyof Preferences>(key: K, value: Preferences[K]) {
     if (key === 'theme') document.documentElement.dataset.theme = value;
     else document.documentElement.lang = value;
@@ -246,6 +240,18 @@ export default function Navigation({ initial }: { initial: string }) {
     </>
   );
   function content() {
+    if (guard === 'signedIn')
+      return (
+        <div className="notice" data-guard={guard}>
+          {t[role]} · {entry('home')}
+        </div>
+      );
+    if (guard === 'reviewOnly')
+      return (
+        <div className="notice" data-guard={guard}>
+          {t.demo} · {entry('directory')}
+        </div>
+      );
     if (guard !== 'allow')
       return (
         <div className="notice" data-guard={guard}>
@@ -261,6 +267,19 @@ export default function Navigation({ initial }: { initial: string }) {
             {t.back}
           </button>
         </div>
+      );
+    if (index)
+      return <Directory locale={prefs.locale} go={go} filter={filter} setFilter={setFilter} />;
+    if (auth)
+      return (
+        <Auth
+          key={url}
+          screen={screen}
+          locale={prefs.locale}
+          go={go}
+          review={!!review}
+          back={back}
+        />
       );
     if (item)
       return (
@@ -280,6 +299,7 @@ export default function Navigation({ initial }: { initial: string }) {
           {entry('home')}
         </div>
       );
+    if (name === 'library' && (review || items.length === 0)) return null;
     if (name === 'search')
       return (
         <div className="notice">
@@ -290,24 +310,10 @@ export default function Navigation({ initial }: { initial: string }) {
         </div>
       );
     if (name === 'create') return <div className="notice">{group(createKinds)}</div>;
-    if (createKinds.some((key) => key === name))
-      return (
-        <div className="notice">
-          <p>
-            {t.compose} · {t.preview}
-          </p>
-          {entry('create')}
-        </div>
-      );
+    if (name === 'preview' || name === 'notifications' || name === 'moderation') return null;
+    if (createKinds.some((key) => key === name)) return null;
     if (name === 'settings') return <div className="notice">{preferences}</div>;
     if (name === 'profile') return group(['library', 'settings', 'notifications']);
-    if (name === 'notifications' || name === 'moderation')
-      return (
-        <div className="notice">
-          <p>{t.empty}</p>
-          {entry('home')}
-        </div>
-      );
     return (
       <>
         {name === 'explore' && group(['screens', 'templates', 'resources', 'search'])}
@@ -369,6 +375,7 @@ export default function Navigation({ initial }: { initial: string }) {
     <button
       type="button"
       className="square"
+      data-back=""
       aria-label={name === 'create' ? t.close : t.back}
       onClick={back}
     >
@@ -376,54 +383,114 @@ export default function Navigation({ initial }: { initial: string }) {
     </button>
   );
   return (
-    <div className="shell" lang={prefs.locale}>
-      <nav data-nav={compact ? 'bottom' : 'rail'} aria-label={t.menu}>
-        {!compact && link('/', 'm.', 'mark', 'm. Muse', false)}
-        {(compact ? tabs : rail).map((key) =>
-          link(
-            paths[key],
-            <>
-              <Icon name={key} />
-              {compact && <span>{t[key]}</span>}
-            </>,
-            'nav-link',
-            t[key],
-            key === 'home' ? activeFeed : key === name,
-          ),
-        )}
-      </nav>
+    <div className={isolated ? 'shell standalone' : 'shell'} lang={prefs.locale}>
+      {!isolated && (
+        <nav data-nav={compact ? 'bottom' : 'rail'} aria-label={t.menu}>
+          {!compact && link('/', 'm.', 'mark', 'm. Muse', false)}
+          {(compact ? tabs : rail).map((key) =>
+            link(
+              paths[key],
+              <>
+                <Icon name={key} />
+                {compact && <span>{t[key]}</span>}
+              </>,
+              'nav-link',
+              t[key],
+              key === 'home' ? activeFeed : key === name,
+            ),
+          )}
+        </nav>
+      )}
       <main>
         <h1>Muse</h1>
-        <header>
-          <div className="tools">
-            {compact && (
-              <>
-                {!home && backButton}
-                {link('/', 'muse.', 'mark', 'muse. Muse', false)}
-              </>
-            )}
-            {!compact && renderSearch()}
-            <button className="demo-chip" type="button" data-demo={role} onClick={() => openDemo()}>
-              {t.demo} · {t[role]}
+        {isolated ? (
+          <div className="review-tools">
+            {backButton}
+            <strong>{screen && review ? screen.id : 'muse.'}</strong>
+            <button
+              type="button"
+              className="chip"
+              aria-label={`${t.prefs} · ${mode[prefs.theme]}`}
+              onClick={() =>
+                choose(
+                  'theme',
+                  prefs.theme === 'light' ? 'dark' : prefs.theme === 'dark' ? 'system' : 'light',
+                )
+              }
+            >
+              {mode[prefs.theme]}
             </button>
-            {account
-              .filter((key) => !compact || key === 'notifications')
-              .map((key) => link(paths[key], <Icon name={key} />, 'square', t[key]))}
+            <button
+              type="button"
+              className="chip"
+              onClick={() => choose('locale', prefs.locale === 'en' ? 'th' : 'en')}
+            >
+              {prefs.locale === 'en' ? 'TH' : 'EN'}
+            </button>
+            <button type="button" data-demo={role} className="chip" onClick={() => openDemo()}>
+              {t.demo}
+            </button>
           </div>
-          {activeFeed && (
-            <div className="pills streams">
-              {feed.map((key) => link(paths[key], key === 'home' ? t.forYou : t[key]))}
+        ) : (
+          <header>
+            <div className="tools">
+              {compact && (
+                <>
+                  {!home && backButton}
+                  {link('/', 'muse.', 'mark', 'muse. Muse', false)}
+                </>
+              )}
+              {!compact && renderSearch()}
+              <button
+                className="demo-chip"
+                type="button"
+                data-demo={role}
+                onClick={() => openDemo()}
+              >
+                {t.demo} · {t[role]}
+              </button>
+              {account
+                .filter((key) => !compact || key === 'notifications')
+                .map((key) => link(paths[key], <Icon name={key} />, 'square', t[key]))}
             </div>
-          )}
-          {compact && renderSearch()}
-        </header>
-        {!activeFeed && (
+            {activeFeed && (
+              <div className="pills streams">
+                {feed.map((key) => link(paths[key], key === 'home' ? t.forYou : t[key]))}
+              </div>
+            )}
+            {compact && renderSearch()}
+          </header>
+        )}
+        {!auth && (!activeFeed || review) && (
           <div className="heading">
-            {!compact && backButton}
-            <h2>{name === 'results' ? route.query : t[name]}</h2>
+            {!compact && !isolated && backButton}
+            <h2>
+              {name === 'results'
+                ? route.query
+                : screen && (review || name === 'preview')
+                  ? screen[prefs.locale]
+                  : t[name]}
+            </h2>
           </div>
         )}
-        {content()}
+        <div data-screen={guard === 'allow' ? screen?.id : undefined}>
+          {screen && (review || screen.stage !== 'mock') && (
+            <small className="badge">{stageName(screen, prefs.locale)}</small>
+          )}
+          {screen && guard === 'allow' && !auth && (
+            <Blocks
+              variant={name}
+              key={url}
+              screen={screen}
+              locale={prefs.locale}
+              go={go}
+              review={!!review}
+            />
+          )}
+          {review && activeFeed && group(feed)}
+          {review && ['search', 'results', 'explore'].includes(name) && renderSearch()}
+          {content()}
+        </div>
       </main>
       <dialog
         ref={dialog}
@@ -457,6 +524,7 @@ export default function Navigation({ initial }: { initial: string }) {
         </div>
         <h3>{t.prefs}</h3>
         {preferences}
+        {entry('directory')}
         {role === 'admin' && entry('moderation')}
       </dialog>
     </div>

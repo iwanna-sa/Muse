@@ -1,7 +1,9 @@
+import { screens, demoPath, samplePath, type Screen } from './directory.ts';
 import { fixtures, type Idea } from './artwork.ts';
 export { fixtures, type Idea };
 export const paths = {
   home: '/',
+  directory: '/directory',
   following: '/following',
   trending: '/trending',
   explore: '/explore',
@@ -44,7 +46,9 @@ export const roles = ['guest', 'member', 'admin'] as const;
 export type Role = (typeof roles)[number];
 export type Destination = keyof typeof paths;
 export type Route = {
-  name: Destination | 'detail' | 'results' | 'missing';
+  screen?: Screen;
+  review?: boolean;
+  name: 'preview' | Destination | 'detail' | 'results' | 'missing';
   item?: Idea;
   query: string;
 };
@@ -77,7 +81,42 @@ export function columns(width: number) {
             ? 5
             : 6;
 }
+const screenAliases: Partial<Record<Route['name'], string>> = {
+  results: 'S12',
+  search: 'S11',
+  study: 'S22',
+  idea: 'S22',
+  resource: 'S23',
+  template: 'S23',
+  web: 'S10',
+  mobile: 'S10',
+};
 export function resolveRoute(raw: string): Route {
+  const pathname = raw.split('?')[0];
+  const review = screens.find((s) => demoPath(s.id) === pathname);
+  const route = baseRoute(review?.path ?? raw);
+  const canonical = route.item
+    ? ({ idea: 'S14', template: 'S17', study: 'S20', resource: 'S19' } as const)[route.item.kind]
+    : screenAliases[route.name];
+  const screen =
+    review ??
+    screens.find((s) =>
+      canonical
+        ? s.id === canonical
+        : s.path !== null &&
+          (s.path === raw ||
+            s.path === pathname ||
+            (s.id === 'S13' && pathname === '/search/filters')),
+    );
+  if (!screen) return route;
+  return {
+    ...route,
+    screen,
+    review: Boolean(review),
+    name: route.name === 'missing' ? 'preview' : route.name,
+  };
+}
+function baseRoute(raw: string): Route {
   const [pathname = '', params = ''] = raw.split('?');
   const query = new URLSearchParams(params);
   if (pathname === '/search/results') {
@@ -96,21 +135,17 @@ export function resolveRoute(raw: string): Route {
   return { name: name ?? 'missing', query: '' };
 }
 export function access(route: Route, role: Role, platform: 'web' | 'native') {
-  if (route.name === 'moderation')
-    return role === 'admin' && platform === 'web' ? 'allow' : 'denied';
+  if (route.screen?.internal) return role === 'admin' && platform === 'web' ? 'allow' : 'denied';
+  // The isolated directory has its own sample data. Never grant the session a role.
+  if (!route.review && route.screen?.stage === 'future') return 'reviewOnly';
   if (
-    role === 'guest' &&
-    [
-      'library',
-      'following',
-      'create',
-      'profile',
-      'notifications',
-      'settings',
-      ...createKinds,
-    ].includes(route.name)
+    !route.review &&
+    route.screen &&
+    ['S02', 'S03', 'S04'].includes(route.screen.id) &&
+    role !== 'guest'
   )
-    return 'member';
+    return 'signedIn';
+  if (!route.review && route.screen?.member && role === 'guest') return 'member';
   return 'allow';
 }
 export function visibleItems(route: Route, saved: string[]) {
@@ -143,13 +178,7 @@ export function partition(items: Idea[], count: number) {
   return groups;
 }
 export function fallback(route: Route) {
-  if (route.name === 'results') return paths.search;
-  if (route.item?.kind === 'template') return paths.templates;
-  if (route.item?.kind === 'resource') return paths.resources;
-  if (['screens', 'search', 'mobile', 'web', 'templates', 'resources'].includes(route.name))
-    return paths.explore;
-  if (['settings'].includes(route.name)) return paths.profile;
-  if (route.name === 'project') return paths.library;
-  if (createKinds.some((x) => x === route.name)) return paths.create;
+  if (route.review) return paths.directory;
+  if (route.screen && route.screen.back !== 'ROOT') return samplePath(route.screen.back);
   return paths.home;
 }
