@@ -15,8 +15,7 @@
   "scripts": {
     "lint": "biome lint apps packages scripts test",
     "typecheck": "npm run typecheck --workspaces",
-    "pretest": "npm run build -w @muse/contracts",
-    "test": "node --test test/*.test.mjs",
+    "test": "npm run build -w @muse/contracts && node --test test/*.test.mjs",
     "build": "npm run build -w @muse/contracts && npm run build -w @muse/api && npm run build -w @muse/web && npm run build -w @muse/mobile",
     "api:check": "node scripts/api-check.mjs",
     "db:migrate:auth": "node scripts/auth-migrate.mjs",
