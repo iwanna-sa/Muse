@@ -2,6 +2,7 @@
 
 ## Unreleased · CP3.6
 
+- Updated Expo to 58.1.4 and Expo Router to 58.1.1 to satisfy the SDK 58 compatibility check.
 - Added the loopback NestJS status endpoint, runtime-checked shared client and explicit diagnostic command. The original health response is unchanged.
 - Isolated local configuration from staging fixtures and added transport, contract, error, timeout and environment tests.
 - Added Chromium layout checks for both languages and explicit or system themes. Documented local setup, visual differences, native tooling and the Phase 3 review gate.
