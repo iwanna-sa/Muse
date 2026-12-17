@@ -1,3 +1,4 @@
+import { LocalAccount } from './LocalAccount';
 import { useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
 import {
@@ -11,67 +12,15 @@ import {
   type Screen,
 } from '@muse/design';
 import { Artwork } from './Artwork';
-import { useDisplay, Label, styles } from './Components';
+import { Action, useDisplay, Label, styles } from './Components';
 
 type PageProps = {
   screen: Screen;
   review: boolean;
   variant?: string;
-  go: (url: string) => void;
+  go: (url: string, replace?: boolean) => void;
   width: number;
 };
-type ActionProps = {
-  text: string;
-  onPress: () => void;
-  selected?: boolean;
-  primary?: boolean;
-  disabled?: boolean;
-};
-export function Action({ text, onPress, selected, primary, disabled }: ActionProps) {
-  const { colors } = useDisplay();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        minHeight: 48,
-        maxWidth: '100%',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 14,
-        borderWidth: primary || selected ? 0 : 1,
-        borderColor: colors.controlBorder,
-        backgroundColor: disabled
-          ? colors.surface
-          : primary
-            ? colors.accent
-            : selected
-              ? colors.selected
-              : colors.bg,
-      }}
-    >
-      <Label
-        style={{
-          color: disabled
-            ? colors.muted
-            : primary
-              ? colors.onAccent
-              : selected
-                ? colors.onSelected
-                : colors.text,
-          textAlign: 'center',
-        }}
-      >
-        {text}
-      </Label>
-    </Pressable>
-  );
-}
-
 export function Directory({ go }: { go: (path: string) => void }) {
   const { locale, colors } = useDisplay();
   const [filter, setFilter] = useState('');
@@ -155,7 +104,9 @@ function Collage({ width }: { width: number }) {
     </View>
   );
 }
-export function Auth({ screen, review, go, width, signIn }: PageProps & { signIn: () => void }) {
+export function Auth({ screen, review, go, width, signIn, localOrigin, returnTo }: PageProps & {
+  signIn: () => void; localOrigin?: string; returnTo?: string;
+}) {
   const { locale, colors } = useDisplay();
   const t = authText(locale);
   const login = screen.id === 'S02',
@@ -202,11 +153,12 @@ export function Auth({ screen, review, go, width, signIn }: PageProps & { signIn
           </Label>
           <Action primary text={t.signup} onPress={() => to('S03')} />
           <Action text={t.login} onPress={() => to('S02')} />
-          <Label variant="Caption" style={muted}>
-            {t.terms}
-          </Label>
+          {!localOrigin && <Label variant="Caption" style={muted}>{t.terms}</Label>}
           <Action text={t.guest} onPress={() => to('S06')} />
         </>
+      ) : localOrigin ? (
+        <LocalAccount initial={login ? 'login' : signup ? 'register' : 'recovery'} origin={localOrigin}
+          go={go} returnTo={returnTo} />
       ) : (
         <>
           <Label variant="Section" style={{ textAlign: 'center' }}>

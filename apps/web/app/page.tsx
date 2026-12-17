@@ -1,5 +1,9 @@
+import { isLocalAccountMode } from '@muse/contracts';
+import { connection } from 'next/server';
 import Navigation from '../ui/Navigation';
 import './navigation.css';
-export default function Home() {
-  return <Navigation initial="/" />;
+
+export default async function Home() {
+  await connection();
+  return <Navigation initial="/" localAccounts={isLocalAccountMode(process.env)} />;
 }

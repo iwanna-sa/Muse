@@ -1,3 +1,4 @@
+import { LocalAccount } from './LocalAccount';
 import { useState } from 'react';
 import {
   demoPath,
@@ -206,7 +207,9 @@ export function Auth({
   review,
   back,
   signIn,
-}: PageProps & { back: () => void; signIn: () => void }) {
+  localAccounts,
+  returnTo,
+}: PageProps & { back: () => void; signIn: () => void; localAccounts: boolean; returnTo?: string }) {
   const t = authText(locale);
   const { id } = screen;
   const welcome = id === 'S01',
@@ -234,11 +237,14 @@ export function Auth({
             <button type="button" className="chip" onClick={() => to('S02')}>
               {t.login}
             </button>
-            <small>{t.terms}</small>
+            {!localAccounts && <small>{t.terms}</small>}
             <button type="button" onClick={() => to('S06')}>
               {t.guest}
             </button>
           </>
+        ) : localAccounts ? (
+          <LocalAccount initial={login ? 'login' : signup ? 'register' : 'recovery'} locale={locale}
+            go={go} back={back} returnTo={returnTo} />
         ) : (
           <>
             <div className="sheet-head">

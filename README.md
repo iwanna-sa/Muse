@@ -1,14 +1,14 @@
 # Muse
 
-Phase 4 · CP4.1 · Local auth schema
+Phase 4 · CP4.2 · Local email accounts
 
-The web and mobile apps open a navigation demo with local sample designs. No real accounts or production data are involved.
+The web and mobile apps default to a navigation demo with local sample designs. A separate opt-in mode exercises fictional email accounts against a local Auth instance and test inbox.
 
 | Workspace | Purpose | Development command |
 | --- | --- | --- |
 | apps/web | Next.js App Router | `npm run dev -w @muse/web` |
 | apps/mobile | Expo and React Native | `npm start -w @muse/mobile` |
-| apps/api | NestJS liveness and v1 status | `npm start -w @muse/api` |
+| apps/api | NestJS liveness, v1 status and optional local accounts | `npm start -w @muse/api` |
 | packages/contracts | Shared contracts and typed API adapter | `npm run build -w @muse/contracts` |
 | packages/design | Tokens, EN/TH labels, navigation policy and demo artwork | `npm run typecheck -w @muse/design` |
 
@@ -27,7 +27,7 @@ Open the Expo project on a compatible device or simulator. To try web in paralle
 ## Try the app
 
 - Open an idea, select Save, log in with the sample account, choose a collection or create one, then open Library. The saved card displays the selected collection. Select the bookmark on a feed card for quick save or removal as a member.
-- Open Demo → Welcome or use the sign-in link from a member-only screen. Try the language and theme options. All sign-in options simulate a local member and never ask for credentials.
+- Open Demo → Welcome or use the sign-in link from a member-only screen. Try the language and theme options. In the default demo, sign-in options simulate a local member with fixed sample credentials.
 - Search for `dark dashboard`, choose Filters → Mobile → Apply filters, open Sora, preview the template and close. Go back to the same filtered results or clear the filter.
 - Choose Create → Idea, edit the sample and save a draft. Reopen it through Library → My drafts. Save changes to update that draft.
 - Only theme and locale preferences persist. Reloading or switching roles clears the mock session. Use fictional examples only. The screen directory remains available for design review.
@@ -58,7 +58,7 @@ Choose **Demo → Screen directory** on web or Expo, or open http://localhost:30
 
 ## Run the local API check
 
-The demo on both platforms still uses in-memory fixtures. The typed API adapter is available for explicit diagnostics without enabling network traffic in the app.
+The default demo on both platforms uses in-memory fixtures. The typed API adapter is available for explicit diagnostics without enabling network traffic in the app.
 
 After installing dependencies, use the repository root in two terminals. In the first terminal run
 
@@ -119,6 +119,7 @@ npm run typecheck
 npm test
 npm run build
 npm run smoke
+npm run test:auth:ui
 npm run test:gallery
 npm run test:navigation
 npm run test:directory
@@ -136,9 +137,9 @@ Run `npm run test:parity` after building to check S01, S02 and S06 across the vi
 
 ## Local auth schema
 
-CP4.1 adds database structure only. The UI still uses fictional accounts. No real login, sessions, Supabase project or cloud keys are configured. See the [schema decision and permission matrix](docs/architecture/ADR-002-AUTH-SCHEMA.md) and [checkpoint evidence](docs/checkpoints/CP_04_01.md).
+CP4.1 added the local database structure. CP4.2 adds opt-in email flows and a versioned registration consent migration. See the [schema decision and permission matrix](docs/architecture/ADR-002-AUTH-SCHEMA.md) and [checkpoint evidence](docs/checkpoints/CP_04_01.md).
 
-Prepare a dedicated local PostgreSQL 17 database, for example `muse_auth_local`, and a local migration login with permission to create its schema and the two NOLOGIN database roles. Install `psql` on PATH. Keep application credentials separate from this migration owner. Use fictional fixtures only; the tests require an otherwise empty dedicated database and never drop it.
+Prepare a dedicated local PostgreSQL 17 database, for example `muse_auth_local`, and a local migration login with permission to create its schema and the two NOLOGIN database roles. Install `psql` on PATH. Keep application credentials separate from this migration owner. Use fictional fixtures only. The tests require an otherwise empty dedicated database and preserve it.
 
 ```sh
 export MUSE_AUTH_MODE=local-schema
@@ -147,6 +148,19 @@ npm run db:migrate:auth
 npm run test:auth:pg
 ```
 
-Use your prepared local login instead of `local_migrator`. Keep any password in the local environment and out of shell history or committed files. Migrations use one transaction, serialize concurrent runners, preserve existing records on reapply and reject changed/missing migration history. The integration suite fails rather than skips if PostgreSQL is unavailable. CI provisions its own PostgreSQL service and runs the same command.
+Use your prepared local login instead of `local_migrator`. Keep any password in the local environment and out of shell history or committed files. Migrations use one transaction, serialize concurrent runners, preserve existing records on reapply and reject changed/missing migration history. The integration suite requires PostgreSQL. CI provisions its own PostgreSQL service and runs the same command.
 
 Leave `MUSE_AUTH_MODE` unset for the mock app; it defaults to `disabled`. When finished, unset both variables. Hosted staging is rejected even if credentials are supplied. Server auth/database settings must never use `NEXT_PUBLIC_` or `EXPO_PUBLIC_` prefixes. No client service key is needed.
+
+
+## Local email account testing
+
+1. Run [the migrations](#local-auth-schema) in a dedicated local database. Create a separate non-owner login and grant it `muse_auth_provisioner` only. Use this login for the API's `MUSE_AUTH_DATABASE_URL`.
+2. Start local Supabase Auth with email confirmation enabled and SMTP routed to a loopback capture inbox. Use 6-digit confirmation and recovery templates, for example `<p>Your Muse test code is {{ .Token }}</p>`. With the Supabase CLI, set `auth.email.enable_confirmations = true` and configure the confirmation and recovery templates in the local project. Never share the local provider or mail inbox outside your machine. See [local email testing](https://supabase.com/docs/guides/auth/testing-auth-flows) and [local email templates](https://supabase.com/docs/guides/local-development/customizing-email-templates).
+3. Set the API's `MUSE_AUTH_FLOWS=local-email`, `MUSE_AUTH_MODE=local-schema` and non-owner `MUSE_AUTH_DATABASE_URL`. Set `MUSE_AUTH_URL` and `MUSE_AUTH_ISSUER` to the same exact loopback Auth URL and configure the provider to issue that `iss` claim. The API accepts the bare GoTrue origin or a Supabase local gateway URL ending in `/auth/v1`. Set `MUSE_AUTH_ANON_KEY` to the local public gateway key only if the gateway requires it. Set `MUSE_AUTH_CONSENT_KEY` to a private 32-byte key, for example generated by `openssl rand -hex 32`. Keep the key stable for the life of the local test database. Changing it invalidates earlier registration receipts.
+4. Build and start the API with `npm run build -w @muse/contracts`, `npm run build -w @muse/api` and `npm start -w @muse/api`. In another shell set only `MUSE_AUTH_FLOWS=local-email` and a matching `MUSE_API_ORIGIN=http://127.0.0.1:3001`. Start web with `npm run dev -w @muse/web -- -H 127.0.0.1` and open [local welcome](http://127.0.0.1:3000/welcome).
+5. Use a fictional address ending in `.test`, accept the local test terms and enter the confirmation code from your capture inbox. Confirming opens password sign-in. Use **Forgot your password?** to request and enter a recovery code. Codes can be entered on another instance by using the existing-code action. A verified password sign-in records a Muse account and consent, then offers public guest browsing. Session-based account access is a later checkpoint.
+
+For Expo local accounts, set the same two frontend variables before starting the development packager. The simulator must have loopback access to the API. An iOS simulator can use the host's loopback and an Android emulator can use `adb reverse tcp:3001 tcp:3001` with a loopback-capable development environment. Device networking and signed app installs await the approved native QA checkpoint. The Expo config contains only the loopback origin. Keep the API and Auth credentials out of frontend environments.
+
+Leave `MUSE_AUTH_FLOWS` unset for the offline demo. Directory previews also stay offline with sample credentials when local accounts are enabled. Google, Apple and passwordless sign-in are marked unavailable in local account mode. See the [flow decision and exact API behavior](docs/architecture/ADR-003-LOCAL-EMAIL-FLOWS.md).

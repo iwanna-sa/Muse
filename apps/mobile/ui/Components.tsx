@@ -155,22 +155,33 @@ export function EmailInput({ state }: { state: FieldState }) {
 
 export function Toggle({
   kind,
-  initial,
+  initial = false,
   label,
+  value,
+  disabled,
+  onChange,
 }: {
   kind: 'switch' | 'checkbox';
-  initial: boolean;
+  initial?: boolean;
   label: string;
+  value?: boolean;
+  disabled?: boolean;
+  onChange?: (value: boolean) => void;
 }) {
-  const [checked, setChecked] = useState(initial);
+  const [internal, setChecked] = useState(initial);
+  const checked = value ?? internal;
   const { colors } = useDisplay();
   const isSwitch = kind === 'switch';
   return (
     <Pressable
       accessibilityRole={kind}
       accessibilityLabel={label}
-      accessibilityState={{ checked }}
-      onPress={() => setChecked(!checked)}
+      accessibilityState={{ checked, disabled }}
+      disabled={disabled}
+      onPress={() => {
+        if (value === undefined) setChecked(!checked);
+        onChange?.(!checked);
+      }}
       style={styles.target}
     >
       <View
@@ -297,3 +308,55 @@ export const styles = StyleSheet.create({
   },
   card: { width: '100%', maxWidth: 304, borderRadius: 16, padding: 16, borderWidth: 1, gap: 8 },
 });
+
+type ActionProps = {
+  text: string;
+  onPress: () => void;
+  selected?: boolean;
+  primary?: boolean;
+  disabled?: boolean;
+};
+export function Action({ text, onPress, selected, primary, disabled }: ActionProps) {
+  const { colors } = useDisplay();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        minHeight: 48,
+        maxWidth: '100%',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 14,
+        borderWidth: primary || selected ? 0 : 1,
+        borderColor: colors.controlBorder,
+        backgroundColor: disabled
+          ? colors.surface
+          : primary
+            ? colors.accent
+            : selected
+              ? colors.selected
+              : colors.bg,
+      }}
+    >
+      <Label
+        style={{
+          color: disabled
+            ? colors.muted
+            : primary
+              ? colors.onAccent
+              : selected
+                ? colors.onSelected
+                : colors.text,
+          textAlign: 'center',
+        }}
+      >
+        {text}
+      </Label>
+    </Pressable>
+  );
+}

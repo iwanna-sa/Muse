@@ -109,7 +109,7 @@ function useLocation(initial: string) {
   return { url, go, back };
 }
 
-export default function Navigation({ initial }: { initial: string }) {
+export default function Navigation({ initial, localAccounts = false }: { initial: string; localAccounts?: boolean }) {
   const { url, go, back } = useLocation(initial);
   const route = resolveRoute(url);
   const { name, item, screen, review } = route;
@@ -129,7 +129,8 @@ export default function Navigation({ initial }: { initial: string }) {
   const search = useRef<HTMLInputElement>(null);
   const t = navText[prefs.locale];
   const mode = copy[prefs.locale];
-  const guard = access(route, role, 'web');
+  const localAccount = Boolean(localAccounts && auth && !review);
+  const guard = access(route, localAccount ? 'guest' : role, 'web');
   const activeFeed = feed.some((x) => x === name);
   const compact = width < 600;
   useLayoutEffect(() => {
@@ -318,6 +319,8 @@ export default function Navigation({ initial }: { initial: string }) {
           go={go}
           review={!!review}
           back={back}
+          localAccounts={localAccount}
+          returnTo={new URLSearchParams(url.split('?')[1]).get('returnTo') ?? undefined}
           signIn={() => {
             changeRole('member');
             go('/onboarding', true);
@@ -478,9 +481,9 @@ export default function Navigation({ initial }: { initial: string }) {
             >
               {prefs.locale === 'en' ? 'TH' : 'EN'}
             </button>
-            <button type="button" data-demo={role} className="chip" onClick={() => openDemo()}>
+            {!localAccount && <button type="button" data-demo={role} className="chip" onClick={() => openDemo()}>
               {t.demo}
-            </button>
+            </button>}
           </div>
         ) : (
           <header>

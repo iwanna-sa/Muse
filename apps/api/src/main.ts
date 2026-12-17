@@ -1,6 +1,11 @@
 import 'reflect-metadata';
 import {
   BadRequestException,
+  Body,
+  Param,
+  Post,
+  Req,
+  Res,
   Controller,
   Get,
   Module,
@@ -10,12 +15,18 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import type { IncomingMessage } from 'node:http';
-import { health, foundationStatus, readConfig, type FoundationStatus } from '@muse/contracts';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import {
+  authActions, health, foundationStatus, readConfig, type AuthAction, type FoundationStatus,
+} from '@muse/contracts';
 import { parsePort } from './port.js';
-import { readAuthSchemaConfig } from './auth-config.js';
+import { createAuthFlow, readAuthFlowConfig } from './auth-flow.js';
+import { registrationProvisioner } from './auth-storage.js';
 
-readAuthSchemaConfig(process.env);
+const auth = readAuthFlowConfig(process.env);
+const flow = createAuthFlow(auth, auth.mode === 'local-email' ? registrationProvisioner(auth.databaseUrl)
+  : async () => { throw new Error('Local auth unavailable'); });
 
 const port = parsePort(process.env.PORT);
 const origin = `http://127.0.0.1:${port}`;
@@ -50,8 +61,47 @@ class FoundationController {
   }
 }
 
-@Module({ controllers: [HealthController, FoundationController] })
+@Controller('v1/auth')
+class LocalAuthController {
+  @Post(':action')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async submit(
+    @Param('action') action: string,
+    @Body() body: unknown,
+    @Req() request: IncomingMessage,
+    @Res() response: ServerResponse,
+  ) {
+    function reply(status: number, value: unknown) {
+      response.statusCode = status;
+      response.setHeader('Content-Type', 'application/json');
+      response.end(JSON.stringify(value));
+    }
+    if (auth.mode !== 'local-email' || !authActions.includes(action as AuthAction)) {
+      return reply(404, { error: 'unavailable' });
+    }
+    if (request.headers.host !== `127.0.0.1:${port}` ||
+        request.headers.origin !== undefined || request.url?.includes('?') ||
+        request.headers['content-type']?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+      return reply(400, { error: 'invalid_input' });
+    }
+    const { http, body: result } = await flow(action as AuthAction, body);
+    return reply(http, result);
+  }
+}
+
+@Module({ controllers: [HealthController, FoundationController, LocalAuthController] })
 class AppModule {}
 
-const app = await NestFactory.create(AppModule, { logger: ['warn', 'error'] });
+const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+  bodyParser: false,
+  logger: ['warn', 'error'],
+});
+app.useBodyParser('json', { limit: '4kb', inflate: false });
+app.use((error: { status?: number }, _request: IncomingMessage, response: ServerResponse, _next: unknown) => {
+  response.statusCode = error.status === 413 || error.status === 415 ? error.status : 400;
+  response.setHeader('Content-Type', 'application/json');
+  response.setHeader('Cache-Control', 'no-store');
+  response.end(JSON.stringify({ error: 'invalid_input' }));
+});
 await app.listen(port, '127.0.0.1');

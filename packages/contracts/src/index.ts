@@ -118,3 +118,109 @@ export function createClient(
     },
   };
 }
+
+export const localConsent = 'muse-local-terms-v1';
+export const authActions = ['register', 'confirm', 'login', 'recovery', 'reset'] as const;
+export type AuthAction = (typeof authActions)[number];
+export type AuthFields = {
+  email: string;
+  name?: string;
+  password?: string;
+  code?: string;
+  consent?: typeof localConsent;
+  returnTo?: string;
+};
+const authResults = {
+  register: 'confirmation_required',
+  confirm: 'confirmed',
+  login: 'signed_in',
+  recovery: 'recovery_requested',
+  reset: 'password_reset',
+} as const;
+export type AuthSuccess = { status: (typeof authResults)[AuthAction]; returnTo?: string };
+export const authErrors = [
+  'invalid_input',
+  'invalid_credentials',
+  'invalid_code',
+  'unavailable',
+  'try_later',
+] as const;
+export type AuthError = (typeof authErrors)[number];
+export type AuthResult = AuthSuccess | { error: AuthError };
+const publicReturns = ['/', '/explore', '/screens', '/templates', '/resources'] as const;
+export function authReturnTo(value: unknown): string {
+  return publicReturns.find((path) => path === value) ?? '/';
+}
+export function isLocalAccountMode(env: Record<string, string | undefined>) {
+  return env.MUSE_AUTH_FLOWS === 'local-email' && (env.MUSE_ENV ?? 'local') === 'local';
+}
+export function isLocalAccountEmail(value: string) {
+  return value.length <= 254 &&
+    /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9](?:[a-z0-9.-]{0,185}[a-z0-9])?\.test$/i.test(value) &&
+    !value.includes('..') && !value.startsWith('.') && !value.includes('.@');
+}
+export function validLocalPassword(value: string, login = false) {
+  if (value.includes(String.fromCharCode(0)) || /[\uD800-\uDFFF]/u.test(value)) return false;
+  // Percent-encoded octets count as one byte. This also runs in native JS.
+  const bytes = encodeURIComponent(value).replace(/%[0-9A-F]{2}/g, 'x').length;
+  return bytes <= 72 &&
+    (login ? bytes > 0 : Array.from(value).length >= 10);
+}
+export function validLocalAuthName(value: string) {
+  const characters = Array.from(value);
+  return value.trim().length > 0 && characters.length <= 80 &&
+    !/[\uD800-\uDFFF]/u.test(value) &&
+    characters.every((character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127);
+}
+export function validEmailCode(value: string) {
+  return /^[0-9]{6}$/.test(value);
+}
+export function createLocalAuthClient(endpoint: string, send: Transport = fetch) {
+  return async (action: AuthAction, fields: AuthFields): Promise<AuthResult> => {
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await send(`${endpoint}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'omit',
+        redirect: 'error',
+        signal: controller.signal,
+        body: JSON.stringify(fields),
+      });
+      if (response.redirected) return { error: 'unavailable' };
+      const body = await response.json();
+      if (response.ok && body?.status === authResults[action])
+        return action === 'login'
+          ? { status: body.status, returnTo: authReturnTo(body.returnTo) }
+          : { status: body.status };
+      if (!response.ok && authErrors.includes(body?.error)) return { error: body.error };
+    } catch {
+      // Keep provider details and form values out of user-facing errors.
+    } finally {
+      clearTimeout(deadline);
+    }
+    return { error: 'unavailable' };
+  };
+}
+
+export type LocalAuthForm = { email: string; name: string; password: string; code: string; agreed: boolean };
+export type LocalAuthField = keyof LocalAuthForm;
+export function localAuthFields(
+  action: AuthAction, values: LocalAuthForm, returnTo?: string,
+): { fields: AuthFields } | { field: LocalAuthField } {
+  const email = values.email.trim().toLowerCase();
+  if (!isLocalAccountEmail(email)) return { field: 'email' };
+  if (action === 'register' && !validLocalAuthName(values.name)) return { field: 'name' };
+  if ((action === 'register' || action === 'reset' || action === 'login') &&
+      !validLocalPassword(values.password, action === 'login')) return { field: 'password' };
+  if ((action === 'confirm' || action === 'reset') && !validEmailCode(values.code)) return { field: 'code' };
+  if (action === 'register' && !values.agreed) return { field: 'agreed' };
+  switch (action) {
+    case 'register': return { fields: { email, name: values.name.trim(), password: values.password, consent: localConsent } };
+    case 'confirm': return { fields: { email, code: values.code } };
+    case 'login': return { fields: { email, password: values.password, returnTo: authReturnTo(returnTo) } };
+    case 'recovery': return { fields: { email } };
+    case 'reset': return { fields: { email, code: values.code, password: values.password } };
+  }
+}
