@@ -1,3 +1,4 @@
+import { createClient, readConfig } from '@muse/contracts';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -24,7 +25,12 @@ async function probe(cwd, args, path, verify) {
   const child = spawn(process.execPath, args, {
     cwd,
     stdio: 'inherit',
-    env: { ...process.env, PORT: port },
+    env: {
+      ...process.env,
+      PORT: port,
+      MUSE_ENV: 'local',
+      MUSE_API_ORIGIN: `http://127.0.0.1:${port}`,
+    },
   });
   try {
     const url = `http://${host}:${port}${path}`;
@@ -53,6 +59,20 @@ async function probe(cwd, args, path, verify) {
 
 await probe('apps/api', ['dist/main.js'], '/health', async (response) => {
   assert.deepEqual(await response.json(), { service: 'Muse', status: 'ok' });
+  const origin = new URL(response.url).origin;
+  const config = readConfig({ MUSE_ENV: 'local', MUSE_API_ORIGIN: origin });
+  assert.deepEqual(await createClient(config).status(), {
+    service: 'Muse',
+    status: 'ok',
+    version: 1,
+    mode: 'mock',
+    environment: 'local',
+  });
+  const status = new URL('/v1/status', origin);
+  assert.equal((await fetch(status)).headers.get('cache-control'), 'no-store');
+  assert.equal((await fetch(new URL('/v1/status?environment=production', origin))).status, 400);
+  assert.equal((await fetch(status, { method: 'POST' })).status, 404);
+  console.log('PASS typed client and loopback /v1/status contract');
 });
 await probe(
   'apps/web',
@@ -60,6 +80,10 @@ await probe(
   '/',
   async (response, url) => {
     assert.match(await response.text(), /<h1>Muse<\/h1>/);
+    if (process.argv.includes('--parity')) {
+      const { checkParity } = await import('./parity.mjs');
+      await checkParity(url);
+    }
     if (process.argv.includes('--journeys')) {
       const { checkJourneys } = await import('./journeys.mjs');
       await checkJourneys(url);

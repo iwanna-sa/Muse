@@ -17,6 +17,8 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "node --test test/*.test.mjs",
     "build": "npm run build -w @muse/contracts && npm run build -w @muse/api && npm run build -w @muse/web && npm run build -w @muse/mobile",
+    "api:check": "node scripts/api-check.mjs",
+    "test:parity": "node scripts/smoke.mjs --parity",
     "test:navigation": "node scripts/smoke.mjs --navigation",
     "test:directory": "node scripts/smoke.mjs --directory",
     "test:journeys": "node scripts/smoke.mjs --journeys",
