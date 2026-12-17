@@ -1,6 +1,6 @@
 # Muse
 
-Phase 3 · CP3.6 · Foundation QA
+Phase 4 · CP4.1 · Local auth schema
 
 The web and mobile apps open a navigation demo with local sample designs. No real accounts or production data are involved.
 
@@ -133,3 +133,20 @@ The final three checks require network access. Review [known dependency risks an
 
 
 Run `npm run test:parity` after building to check S01, S02 and S06 across the viewport, language and theme matrix. To capture the 390 px and 1440 px explicit-theme screenshots locally use `MUSE_CAPTURE_DIR=coverage/parity npm run test:parity`. Review the [UI comparison](docs/checkpoints/UI_PARITY.md) and [Phase 3 report](docs/checkpoints/PHASE_03_REVIEW.md) for known limits.
+
+## Local auth schema
+
+CP4.1 adds database structure only. The UI still uses fictional accounts. No real login, sessions, Supabase project or cloud keys are configured. See the [schema decision and permission matrix](docs/architecture/ADR-002-AUTH-SCHEMA.md) and [checkpoint evidence](docs/checkpoints/CP_04_01.md).
+
+Prepare a dedicated local PostgreSQL 17 database, for example `muse_auth_local`, and a local migration login with permission to create its schema and the two NOLOGIN database roles. Install `psql` on PATH. Keep application credentials separate from this migration owner. Use fictional fixtures only; the tests require an otherwise empty dedicated database and never drop it.
+
+```sh
+export MUSE_AUTH_MODE=local-schema
+export MUSE_AUTH_DATABASE_URL=postgresql://local_migrator@127.0.0.1:5432/muse_auth_local
+npm run db:migrate:auth
+npm run test:auth:pg
+```
+
+Use your prepared local login instead of `local_migrator`. Keep any password in the local environment and out of shell history or committed files. Migrations use one transaction, serialize concurrent runners, preserve existing records on reapply and reject changed/missing migration history. The integration suite fails rather than skips if PostgreSQL is unavailable. CI provisions its own PostgreSQL service and runs the same command.
+
+Leave `MUSE_AUTH_MODE` unset for the mock app; it defaults to `disabled`. When finished, unset both variables. Hosted staging is rejected even if credentials are supplied. Server auth/database settings must never use `NEXT_PUBLIC_` or `EXPO_PUBLIC_` prefixes. No client service key is needed.

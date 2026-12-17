@@ -13,6 +13,9 @@ import { NestFactory } from '@nestjs/core';
 import type { IncomingMessage } from 'node:http';
 import { health, foundationStatus, readConfig, type FoundationStatus } from '@muse/contracts';
 import { parsePort } from './port.js';
+import { readAuthSchemaConfig } from './auth-config.js';
+
+readAuthSchemaConfig(process.env);
 
 const port = parsePort(process.env.PORT);
 const origin = `http://127.0.0.1:${port}`;
