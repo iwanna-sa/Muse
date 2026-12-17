@@ -1,6 +1,6 @@
 # Muse
 
-Phase 3 · CP3.5 · Interactive mock journeys
+Phase 3 · CP3.6 · Foundation QA
 
 The web and mobile apps open a navigation demo with local sample designs. No real accounts or production data are involved.
 
@@ -8,8 +8,8 @@ The web and mobile apps open a navigation demo with local sample designs. No rea
 | --- | --- | --- |
 | apps/web | Next.js App Router | `npm run dev -w @muse/web` |
 | apps/mobile | Expo and React Native | `npm start -w @muse/mobile` |
-| apps/api | NestJS liveness probe | `npm start -w @muse/api` |
-| packages/contracts | Shared TypeScript exports | `npm run build -w @muse/contracts` |
+| apps/api | NestJS liveness and v1 status | `npm start -w @muse/api` |
+| packages/contracts | Shared contracts and typed API adapter | `npm run build -w @muse/contracts` |
 | packages/design | Tokens, EN/TH labels, navigation policy and demo artwork | `npm run typecheck -w @muse/design` |
 
 ## Start Muse on mobile
@@ -56,6 +56,41 @@ Choose **Demo → Screen directory** on web or Expo, or open http://localhost:30
 - S48–S53 are web-only. Open **Demo → Admin** to inspect the internal mock and five unapproved proposals. The in-memory selector is only for design review and offers no production authorization.
 - Run `npm run test:directory` after a production build. The browser setup below also applies to this check.
 
+## Run the local API check
+
+The demo on both platforms still uses in-memory fixtures. The typed API adapter is available for explicit diagnostics without enabling network traffic in the app.
+
+After installing dependencies, use the repository root in two terminals. In the first terminal run
+
+```sh
+npm run build -w @muse/contracts
+npm run build -w @muse/api
+npm start -w @muse/api
+```
+
+In the second terminal run
+
+```sh
+npm run api:check
+```
+
+Expect `service: Muse`, `status: ok`, `version: 1`, `mode: mock` and `environment: local`. You can inspect [status](http://127.0.0.1:3001/v1/status) and [liveness](http://127.0.0.1:3001/health) while the service is running. Stop the server with Ctrl+C. Loopback stays on the machine hosting the API. A physical phone's loopback does not reach your laptop.
+
+The [local settings](.env.example) document the defaults. The service and diagnostic read shell variables directly. For a custom port use matching settings in both terminals. For example, in a POSIX shell start the built service with `PORT=3100 npm start -w @muse/api` and run `MUSE_API_ORIGIN=http://127.0.0.1:3100 npm run api:check` in the other terminal.
+
+### Typed adapter
+
+```ts
+import { createClient, readConfig, type FoundationStatus } from '@muse/contracts';
+
+const config = readConfig({ MUSE_ENV: 'local', MUSE_API_ORIGIN: 'http://127.0.0.1:3001' });
+const status: FoundationStatus = await createClient(config).status();
+```
+
+The adapter accepts a loopback origin, sends a fixed GET with credentials omitted and validates the response at runtime. The default five-second deadline includes JSON decoding. Callers can handle `ApiError.code` values `network`, `timeout`, `http` and `contract`. A configuration error throws `RangeError` before the request. HTTP errors include the status code and omit the response body.
+
+The staging contract test uses the reserved origin `https://staging.muse.invalid` and an injected in-memory transport. Neither the API server nor the diagnostic allows staging. Run `node --test test/client.test.mjs` to exercise isolation without an account. Production and unknown environment values are rejected. No real staging host, service keys or deployment are configured.
+
 ## Try the navigation demo
 
 Open the web root or Expo. The bottom bar shows five destinations below 600 logical pixels. At larger widths a rail adds templates, resources, notifications and settings. Use the search box to search the local fixtures. Try `dark dashboard`, open a result, then use Back. Browser Back and Escape close the active demo dialog before leaving the screen.
@@ -88,9 +123,13 @@ npm run test:gallery
 npm run test:navigation
 npm run test:directory
 npm run test:journeys
+npm run test:parity
 npm run check -w @muse/mobile
 npm run doctor -w @muse/mobile
 npm audit
 ```
 
-The final three checks require network access. Review [known dependency risks and local evidence](docs/checkpoints/CP_03_05.md) before release. Dependencies use a committed lockfile and automatic lifecycle scripts are disabled. Keep local credentials out of this workspace.
+The final three checks require network access. Review [known dependency risks and local evidence](docs/checkpoints/PHASE_03_REVIEW.md) before release. Dependencies use a committed lockfile and automatic lifecycle scripts are disabled. Keep local credentials out of this workspace.
+
+
+Run `npm run test:parity` after building to check S01, S02 and S06 across the viewport, language and theme matrix. To capture the 390 px and 1440 px explicit-theme screenshots locally use `MUSE_CAPTURE_DIR=coverage/parity npm run test:parity`. Review the [UI comparison](docs/checkpoints/UI_PARITY.md) and [Phase 3 report](docs/checkpoints/PHASE_03_REVIEW.md) for known limits.
