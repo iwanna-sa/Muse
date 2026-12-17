@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { migrationSql } from '../scripts/auth-postgres.mjs';
+import { readAuthSchemaConfig } from '../apps/api/src/auth-config.ts';
+
+// Explicit dedicated local database required. Never skips when PostgreSQL is missing.
+const config = { ...process.env, MUSE_AUTH_MODE: 'local-schema' };
+const run = (cmd, args, input) => spawnSync(cmd, args, { env: config, input, encoding: 'utf8' });
+const migrate = () => run(process.execPath, ['scripts/auth-migrate.mjs']);
+const asyncRun = (cmd, args, input) => new Promise((resolve, reject) => {
+  const child = spawn(cmd, args, { env: config });
+  let output = '';
+  child.stdout.on('data', data => { output += data; });
+  child.stderr.resume();
+  child.on('error', reject);
+  child.on('close', code => code === 0 ? resolve(output.trim()) : reject(new Error('PostgreSQL child failed')));
+  child.stdin.end(input);
+});
+const sql = (input, ok = true, errorPattern) => {
+  const result = run('psql', ['-X', '--no-password', '--set', 'ON_ERROR_STOP=1', '-Atq',
+    '--single-transaction', process.env.MUSE_AUTH_DATABASE_URL], input);
+  assert.equal(result.status === 0, ok, result.stderr);
+  if (errorPattern) assert.match(result.stderr, errorPattern);
+  return result.stdout.trim();
+};
+const subjectA = '11111111-1111-4111-8111-111111111111';
+const subjectB = '22222222-2222-4222-8222-222222222222';
+
+test('auth schema on actual PostgreSQL', async t => {
+  assert.ok(process.env.MUSE_AUTH_DATABASE_URL, 'Set MUSE_AUTH_DATABASE_URL to a dedicated local fixture DB');
+  readAuthSchemaConfig(config);
+  assert.match(sql('SHOW server_version;'), /^1[7-9]\./);
+  const first = migrate();
+  assert.equal(first.status, 0, first.stderr);
+  await Promise.all([0, 1].map(() => asyncRun(process.execPath, ['scripts/auth-migrate.mjs'])));
+  // The test owns only these fixture subjects; it never drops the database/schema.
+  sql(`DELETE FROM muse_auth.users WHERE id IN
+    (SELECT user_id FROM muse_auth.provider_identities WHERE subject IN ('${subjectA}','${subjectB}'));`);
+  const provision = subject => sql(`SET ROLE muse_auth_provisioner;
+    SELECT muse_auth.provision_supabase_identity('${subject}');`);
+  const [a, replay] = await Promise.all([0, 1].map(() => asyncRun('psql',
+    ['-X', '--no-password', '-v', 'ON_ERROR_STOP=1', '-Atq', process.env.MUSE_AUTH_DATABASE_URL],
+    `SET ROLE muse_auth_provisioner; SELECT muse_auth.provision_supabase_identity('${subjectA}');`)));
+  assert.equal(a, replay);
+  const b = provision(subjectB);
+  assert.notEqual(a, b);
+  assert.notEqual(a, subjectA);
+
+  await t.test('provider replay preserves the mapping and member defaults', () => {
+    assert.equal(provision(subjectA), a);
+    assert.equal(sql('SELECT count(*) FROM muse_auth.users'), '2');
+    assert.equal(sql('SELECT count(*) FROM muse_auth.profiles'), '2');
+    assert.equal(sql('SELECT count(*) FROM muse_auth.preferences'), '2');
+    assert.equal(sql(`SELECT role||':'||status FROM muse_auth.users WHERE id='${a}'`), 'member:active');
+    assert.equal(sql(`SELECT locale||':'||theme||':'||alerts||':'||revision FROM muse_auth.preferences
+      WHERE user_id='${a}'`), 'system:system:false:0');
+    assert.equal(sql(`SELECT count(*) FROM muse_auth.profiles WHERE user_id='${a}'`), '1');
+  });
+  await t.test('database constraints reject duplicate identity, handle, invalid values and missing parents', () => {
+    for (const statement of [
+      `INSERT INTO muse_auth.provider_identities(user_id,provider,subject) VALUES('${b}','supabase','${subjectA}')`,
+      `INSERT INTO muse_auth.provider_identities(user_id,provider,subject) VALUES('${b}','other',gen_random_uuid())`,
+      `INSERT INTO muse_auth.preferences(user_id) VALUES(gen_random_uuid())`,
+      `UPDATE muse_auth.users SET role='guest' WHERE id='${a}'`,
+      `UPDATE muse_auth.preferences SET theme='unknown' WHERE user_id='${a}'`,
+      `UPDATE muse_auth.preferences SET revision=-1 WHERE user_id='${a}'`,
+    ]) sql(statement, false);
+    sql(`UPDATE muse_auth.profiles SET handle='alice' WHERE user_id='${a}'`);
+    sql(`UPDATE muse_auth.profiles SET handle='Alice' WHERE user_id='${b}'`, false);
+    sql(`UPDATE muse_auth.profiles SET handle='alice' WHERE user_id='${b}'`, false);
+    assert.equal(sql(`SELECT count(*) FROM muse_auth.users WHERE email_key IS NULL`), '2');
+    sql(`UPDATE muse_auth.users SET email_key=decode(repeat('ab',32),'hex') WHERE id='${a}'`);
+    sql(`UPDATE muse_auth.users SET email_key=decode(repeat('ab',32),'hex') WHERE id='${b}'`, false);
+  });
+  await t.test('non-owner roles cannot read raw tables, write roles or reassign identities', () => {
+    for (const role of ['muse_auth_runtime', 'muse_auth_provisioner']) {
+      for (const statement of [
+        'SELECT * FROM muse_auth.users', 'SELECT * FROM muse_auth.preferences',
+        `UPDATE muse_auth.users SET role='admin' WHERE id='${a}'`,
+        `UPDATE muse_auth.provider_identities SET user_id='${b}' WHERE subject='${subjectA}'`,
+      ]) sql(`SET ROLE ${role}; ${statement}`, false);
+    }
+    sql(`SET ROLE muse_auth_runtime; SELECT muse_auth.provision_supabase_identity('${subjectA}')`, false);
+    assert.equal(sql(`SELECT has_schema_privilege('public','muse_auth','USAGE')`), 'f');
+  });
+  await t.test('stored roles enforce own-account permissions and deny unknown or privileged actions', () => {
+    for (const role of ['member', 'creator', 'admin']) {
+      sql(`UPDATE muse_auth.users SET role='${role}' WHERE id='${a}'`);
+      for (const action of ['account:read', 'profile:write', 'preferences:read', 'preferences:write']) {
+        assert.equal(sql(`SET ROLE muse_auth_runtime; SELECT muse_auth.permitted('${subjectA}','${action}','${a}')`), 't');
+        assert.equal(sql(`SET ROLE muse_auth_runtime; SELECT muse_auth.permitted('${subjectA}','${action}','${b}')`), 'f');
+      }
+      for (const action of ['roles:assign', 'moderation:review', 'unknown']) {
+        assert.equal(sql(`SET ROLE muse_auth_runtime; SELECT muse_auth.permitted('${subjectA}','${action}','${a}')`), 'f');
+      }
+    }
+    assert.equal(sql("SET ROLE muse_auth_runtime; SELECT muse_auth.permitted(NULL,'public:browse',NULL)"), 't');
+    assert.equal(sql(`SET ROLE muse_auth_runtime; SELECT muse_auth.permitted(NULL,'account:read','${a}')`), 'f');
+  });
+  await t.test('suspended, deletion-pending and erased accounts cannot regain access through replay', () => {
+    for (const status of ['suspended', 'deletion_pending', 'erased']) {
+      sql(`UPDATE muse_auth.users SET status='${status}' WHERE id='${a}'`);
+      assert.equal(sql(`SET ROLE muse_auth_runtime; SELECT muse_auth.permitted('${subjectA}','account:read','${a}')`), 'f');
+      sql(`SET ROLE muse_auth_provisioner; SELECT muse_auth.provision_supabase_identity('${subjectA}')`, false);
+    }
+    sql(`UPDATE muse_auth.users SET status='active',role='member' WHERE id='${a}'`);
+  });
+  await t.test('migration reapply preserves data and rejects changed historical SQL', () => {
+    assert.equal(migrate().status, 0);
+    assert.equal(provision(subjectA), a);
+    const source = readFileSync('apps/api/migrations/001_auth.sql', 'utf8');
+    sql(migrationSql([{ name: '001_auth.sql', source: `${source}\n-- changed fixture` }]), false);
+    sql(migrationSql([]), false);
+  });
+  await t.test('failed migration rolls back DDL and ledger together, then recovers', () => {
+    sql(migrationSql([{ name: '001_auth.sql', source: readFileSync('apps/api/migrations/001_auth.sql','utf8') },
+      { name: '002_success_fixture.sql', source: 'CREATE TABLE muse_auth.failure_fixture(id int);' },
+      { name: '003_failure_fixture.sql', source: 'SELECT 1/0;' }]), false, /division by zero/);
+    assert.equal(sql("SELECT to_regclass('muse_auth.failure_fixture') IS NULL"), 't');
+    assert.equal(sql("SELECT count(*) FROM muse_auth.schema_migrations WHERE version IN ('002_success_fixture.sql','003_failure_fixture.sql')"), '0');
+    assert.equal(migrate().status, 0);
+  });
+  await t.test('provisioning failure leaves no account or partial child records', () => {
+    sql(`CREATE FUNCTION muse_auth.reject_fixture() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'Fixture write failure'; END $$;
+      CREATE TRIGGER reject_fixture BEFORE INSERT ON muse_auth.preferences
+      FOR EACH ROW EXECUTE FUNCTION muse_auth.reject_fixture();`);
+    try {
+      sql("SET ROLE muse_auth_provisioner; SELECT muse_auth.provision_supabase_identity('33333333-3333-4333-8333-333333333333')", false);
+      assert.equal(sql('SELECT count(*) FROM muse_auth.users'), '2');
+      assert.equal(sql('SELECT count(*) FROM muse_auth.profiles'), '2');
+    } finally {
+      sql('DROP TRIGGER reject_fixture ON muse_auth.preferences; DROP FUNCTION muse_auth.reject_fixture()');
+    }
+  });
+  sql(`DELETE FROM muse_auth.users WHERE id IN ('${a}','${b}')`);
+  assert.equal(sql(`SELECT count(*) FROM muse_auth.preferences WHERE user_id IN ('${a}','${b}')`), '0');
+});

@@ -14,6 +14,17 @@ jobs:
       CI: '1'
       NEXT_TELEMETRY_DISABLED: '1'
       EXPO_NO_TELEMETRY: '1'
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: agent
+          POSTGRES_PASSWORD: local-ci-fixture-only
+          POSTGRES_DB: muse_auth_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U agent -d muse_auth_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -23,6 +34,10 @@ jobs:
           node-version-file: '.nvmrc'
       - run: npm install --global --ignore-scripts npm@11.21.3
       - run: npm ci --ignore-scripts
+      - run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
+      - run: npm run test:auth:pg
+        env:
+          MUSE_AUTH_DATABASE_URL: postgresql://agent:local-ci-fixture-only@127.0.0.1:5432/muse_auth_ci
       - run: npm run verify
       - run: npm run test:gallery
       - run: npm run test:navigation

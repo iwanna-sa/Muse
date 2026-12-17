@@ -1,6 +1,13 @@
 # Muse changelog
 
-## Unreleased · CP3.6
+## Unreleased · CP4.1
+
+- Added transactional local PostgreSQL auth migrations, unique Supabase subject mapping and private account/profile/preferences defaults.
+- Restricted provisioning and permission predicates to separate server database roles; demo roles cannot grant server privileges.
+- Added fail-closed server configuration, PostgreSQL-backed CI tests and the local run guide. Hosted staging remains disabled.
+- Recorded owner approval of Phase 3, native QA deferral until before Alpha and the local provider decision. Login/session work has not started.
+
+## CP3.6
 
 - Updated Expo to 58.1.4 and Expo Router to 58.1.1 to satisfy the SDK 58 compatibility check.
 - Added the loopback NestJS status endpoint, runtime-checked shared client and explicit diagnostic command. The original health response is unchanged.

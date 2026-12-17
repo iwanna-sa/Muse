@@ -1,6 +1,6 @@
 # Muse · Phase 3 review
 
-**Gate status · BLOCKED pending native evidence, independent review and owner decision.** The next phase has not started. This report does not authorize deployment or merge.
+**Gate status · owner approved with native packaging and device QA deferred until before Alpha.** [PR #6](https://github.com/iwanna-sa/Muse/pull/6) merged after independent review and CI. The [owner decision](https://github.com/iwanna-sa/Muse/pull/6#issuecomment-7797156373) also approves Supabase Auth + PostgreSQL locally first and starting CP4.1. Native acceptance remains open; this approval does not establish native runtime evidence or authorize deployment.
 
 | Checkpoint | Deliverable | Evidence |
 | --- | --- | --- |
@@ -9,7 +9,7 @@
 | [CP3.3](CP_03_03.md) | Responsive navigation, mock roles, direct links and Back | [Merged #3](https://github.com/iwanna-sa/Muse/pull/3) |
 | [CP3.4](CP_03_04.md) | Screen matrix, 37 mock P0 entries, 11 concepts and five unapproved admin proposals | [Merged #4](https://github.com/iwanna-sa/Muse/pull/4) |
 | [CP3.5](CP_03_05.md) | Five mock journeys and shared in-memory state | [Merged #5](https://github.com/iwanna-sa/Muse/pull/5) |
-| [CP3.6](CP_03_06.md) | Versioned local API, typed adapter, environment isolation, visual and build evidence | Local verification complete within tooling limits. PR review pending. |
+| [CP3.6](CP_03_06.md) | Versioned local API, typed adapter, environment isolation, visual and build evidence | [Merged #6](https://github.com/iwanna-sa/Muse/pull/6) after review and CI. |
 
 ## How to evaluate the foundation
 
@@ -19,6 +19,6 @@ The [visual comparison](UI_PARITY.md) records viewport coverage and design diffe
 
 ## Outstanding checks
 
-1. Obtain Android and iOS package evidence on supported toolchains. Check installation, keyboard, safe areas, hardware Back, gestures, cold and warm deep links, and screen readers. Keep critical untested acceptance criteria open. Record any owner-approved noncritical deferral explicitly.
+1. Before Alpha, obtain Android and iOS package evidence on supported toolchains. Check installation, keyboard, safe areas, hardware Back, gestures, cold and warm deep links, and screen readers. Owner-approved deferral changes the schedule, not the untested acceptance results.
 2. Track the three moderate dependency findings and rerun audit when the compatible Expo dependency chain changes.
-3. Require independent review, latest-head CI verification and owner approval before advancing to Phase 4. No production authentication, database, external staging or release has been requested here.
+3. CP4.1 is authorized for local schema/config work only. Require its independent review and latest-head CI, then stop for owner acceptance before CP4.2. External staging, secrets, production authentication and releases remain disabled.
