@@ -81,3 +81,5 @@ export * from './previews.ts';
 export * from './journeys.ts';
 
 export { localAccountText, sessionText } from './local-account.ts';
+
+export * from './profile.ts';

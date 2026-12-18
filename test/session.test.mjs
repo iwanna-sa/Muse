@@ -171,3 +171,13 @@ test('logout racing a refresh cannot restore the revoked handle', async () => {
   assert.deepEqual(revoked, [[deviceA, 'rotated']]);
   assert.deepEqual(await sessions.read(handle), { error: 'session_expired' });
 });
+
+test('profile authorization provides only checked owner identity and rejects revoked handles', async () => {
+  const { sessions, signIn, advance } = fixture();
+  const handle = signIn(deviceA);
+  assert.deepEqual(await sessions.authorize(handle), { subject, accountId });
+  advance(55);
+  assert.deepEqual(await sessions.authorize(handle), { subject, accountId });
+  await sessions.logout(handle);
+  assert.deepEqual(await sessions.authorize(handle), { error: 'session_expired' });
+});

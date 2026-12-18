@@ -1,6 +1,12 @@
 # Muse changelog
 
-## Unreleased · CP4.3
+## Unreleased · CP4.4
+
+- Added owner-scoped account profile editor, optional interest onboarding and persisted account settings on Web and Mobile.
+- Added local migration 003 and a validated shared contract with atomic revision checks, private defaults and duplicate-handle handling.
+- Preserved existing local session controls, guest reference continuation and isolated demo/directory states. Public publishing and actual notification delivery remain unavailable.
+
+## CP4.3
 
 - Added loopback-only Muse sessions backed by verified Supabase identities, scoped logout, expiry and serialized provider renewal.
 - Web sessions use a Secure HttpOnly cookie with same-origin and per-session CSRF validation. Native stores the device handle in Expo SecureStore.

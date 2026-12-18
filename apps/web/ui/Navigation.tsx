@@ -1,7 +1,8 @@
 'use client';
 
 import { ActionSheet, Product } from './Journeys';
-import { useWebSession } from './WebSession';
+import { requestWebProfile, useWebSession } from './WebSession';
+import { Profile } from './Profile';
 import { authReturnTo } from '@muse/contracts';
 import {
   initial as initialSession,
@@ -140,7 +141,18 @@ export default function Navigation({ initial, localAccounts = false }: { initial
   const { session, reload, logout, hasHandle, pending: ending } = useWebSession(live);
   const signedIn = 'status' in session && session.status === 'authenticated' && !ending;
   const labels = sessionText[prefs.locale];
-  const guard = access(route, live ? 'guest' : role, 'web');
+  const profileMode = live && (screen?.id === 'S05' ? 'interests' : screen?.id === 'S32' ? 'profile' : screen?.id === 'S34' ? 'settings' : undefined);
+  const guard = signedIn && profileMode ? 'allow' : access(route, live ? 'guest' : role, 'web');
+  const signedAccount = signedIn && 'accountId' in session ? session.accountId : undefined;
+  useEffect(() => {
+    if (!live || !signedAccount || url !== '/' || intent) return;
+    let current = true;
+    void requestWebProfile(signedAccount)().then((result) => {
+      if (current && 'status' in result && !result.profile.onboardingComplete) go('/onboarding', true);
+    });
+    return () => { current = false; };
+  }, [live, signedAccount, url, intent, go]);
+
   const resume = signedIn && intent && intent.deadline > Date.now() && item &&
     detail(item) === intent.path && authReturnTo(intent.path) === intent.path;
   useEffect(() => {
@@ -317,6 +329,13 @@ export default function Navigation({ initial, localAccounts = false }: { initial
     </section>
   );
   function content() {
+    if (signedIn && profileMode && 'accountId' in session)
+      return <Profile key={`${session.accountId}:${profileMode}`} mode={profileMode} locale={prefs.locale} accountId={session.accountId}
+        go={go} apply={(profile) => {
+          choose('theme', profile.theme);
+          choose('locale', profile.locale === 'system' ? navigator.language.startsWith('th') ? 'th' : 'en' : profile.locale);
+        }} />;
+
     if (guard === 'signedIn')
       return (
         <div className="notice" data-guard={guard}>
@@ -336,7 +355,7 @@ export default function Navigation({ initial, localAccounts = false }: { initial
           {guard === 'member' ? (
             <>
               {' '}
-              {live ? <p>{labels.privatePreview} {entry('directory')}</p> : <>
+              {live ? profileMode ? guestLinks : <p>{labels.privatePreview} {entry('directory')}</p> : <>
                 {guestLinks}
                 <button type="button" className="cta" onClick={() => changeRole('member')}>
                   {t.continue}
@@ -586,8 +605,8 @@ export default function Navigation({ initial, localAccounts = false }: { initial
           {screen && (review || screen.stage !== 'mock') && (
             <small className="badge">{stageName(screen, prefs.locale)}</small>
           )}
-          {!review && <small data-mock="">{journeyCopy(prefs.locale).mock}</small>}
-          {guard === 'allow' && isInteractive(route) && (
+          {!review && !profileMode && <small data-mock="">{journeyCopy(prefs.locale).mock}</small>}
+          {guard === 'allow' && !profileMode && isInteractive(route) && (
             <Product
               key={url}
               url={url}
@@ -599,7 +618,7 @@ export default function Navigation({ initial, localAccounts = false }: { initial
               locale={prefs.locale}
             />
           )}
-          {screen && guard === 'allow' && !auth && !isInteractive(route) && (
+          {screen && guard === 'allow' && !profileMode && !auth && !isInteractive(route) && (
             <Blocks
               variant={name}
               key={url}

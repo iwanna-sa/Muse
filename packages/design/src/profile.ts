@@ -1,0 +1,31 @@
+const en = {
+  title: 'Your profile', interestTitle: 'What catches your eye?', settingsTitle: 'Account preferences',
+  displayName: 'Display name', handle: 'Handle', bio: 'Bio', visibility: 'Profile visibility',
+  private: 'Private', public: 'Public preference', language: 'Language', theme: 'Appearance',
+  alerts: 'Notification preference', interests: 'Interests', save: 'Save changes', skip: 'Skip for now',
+  continue: 'Continue', reload: 'Reload saved profile', loading: 'Loading account…',
+  saving: 'Saving…', saved: 'Changes saved', conflict: 'Your profile changed on another device. Reload before saving.',
+  handle_taken: 'This handle is already in use.', invalid_input: 'Check your name, handle and bio. Use 3–32 lowercase letters, numbers or underscores for a handle.',
+  session_expired: 'Your session expired. Sign in again.', unavailable: 'Account data is unavailable. Try again.',
+  hint: 'You may leave the handle blank. Bio up to 500 characters.',
+  privacy: 'Visibility is saved for your account. Public profile publishing is not active yet.',
+  alertsHint: 'Your preference is saved. Notifications are not sent yet.',
+  mobile: 'Mobile', web: 'Web', minimal: 'Minimal', editorial: 'Editorial', productivity: 'Productivity', health: 'Health',
+  system: 'System', light: 'Light', dark: 'Dark', th: 'ไทย', en: 'English',
+};
+const th: typeof en = {
+  title: 'โปรไฟล์ของฉัน', interestTitle: 'คุณสนใจอะไรบ้าง', settingsTitle: 'การตั้งค่าบัญชี',
+  displayName: 'ชื่อที่แสดง', handle: 'ชื่อผู้ใช้', bio: 'แนะนำตัว', visibility: 'การมองเห็นโปรไฟล์',
+  private: 'ส่วนตัว', public: 'ตั้งค่าเป็นสาธารณะ', language: 'ภาษา', theme: 'การแสดงผล',
+  alerts: 'การตั้งค่าแจ้งเตือน', interests: 'ความสนใจ', save: 'บันทึกการเปลี่ยนแปลง', skip: 'ข้ามไปก่อน',
+  continue: 'ดำเนินการต่อ', reload: 'โหลดโปรไฟล์ที่บันทึกใหม่', loading: 'กำลังโหลดบัญชี…',
+  saving: 'กำลังบันทึก…', saved: 'บันทึกแล้ว', conflict: 'โปรไฟล์ถูกแก้ไขจากอุปกรณ์อื่น โปรดโหลดข้อมูลใหม่ก่อนบันทึก',
+  handle_taken: 'ชื่อผู้ใช้นี้ถูกใช้แล้ว', invalid_input: 'ตรวจชื่อและข้อความแนะนำตัว ชื่อผู้ใช้ต้องเป็นตัวอักษรพิมพ์เล็ก ตัวเลข หรือขีดล่าง 3–32 ตัว',
+  session_expired: 'เซสชันหมดอายุ โปรดเข้าสู่ระบบใหม่', unavailable: 'ไม่สามารถโหลดข้อมูลบัญชีได้ โปรดลองอีกครั้ง',
+  hint: 'เว้นชื่อผู้ใช้ได้ ข้อความแนะนำตัวไม่เกิน 500 ตัวอักษร',
+  privacy: 'บันทึกการมองเห็นในบัญชีแล้ว ยังไม่มีการเผยแพร่โปรไฟล์สาธารณะ',
+  alertsHint: 'บันทึกการตั้งค่าไว้ ยังไม่ส่งการแจ้งเตือน',
+  mobile: 'มือถือ', web: 'เว็บ', minimal: 'มินิมอล', editorial: 'บทความ', productivity: 'การทำงาน', health: 'สุขภาพ',
+  system: 'ตามระบบ', light: 'สว่าง', dark: 'มืด', th: 'ไทย', en: 'English',
+};
+export const profileText = { en, th };

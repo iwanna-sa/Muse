@@ -116,6 +116,12 @@ if (process.argv.includes('--auth-ui')) {
   const { checkAuthUi } = await import('./auth-ui.mjs');
   await probe('apps/web', [require.resolve('next/dist/bin/next'), 'start', '-H', host], '/',
     async (_response, url) => checkAuthUi(url, true), { MUSE_AUTH_FLOWS: 'local-email' });
+  const { withProfileFixture, checkProfileProxy } = await import('./profile-proxy.mjs');
+  await withProfileFixture(async (origin, calls) => {
+    await probe('apps/web', [require.resolve('next/dist/bin/next'), 'start', '-H', host], '/',
+      async (_response, url) => checkProfileProxy(url, calls),
+      { MUSE_AUTH_FLOWS: 'local-email', MUSE_API_ORIGIN: origin });
+  });
 }
 const mobile = 'apps/mobile/dist';
 const metadata = JSON.parse(readFileSync(`${mobile}/metadata.json`, 'utf8'));

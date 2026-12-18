@@ -1,4 +1,4 @@
-import { createLocalAuthClient, validSessionToken, type SessionResult, type Transport } from '@muse/contracts';
+import { createLocalAuthClient, createProfileClient, validSessionToken, type SessionResult, type Transport } from '@muse/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 type WebResult = SessionResult & { csrfToken?: string };
@@ -43,10 +43,15 @@ const webTransport: Transport = (url, init) => write(async () => {
   return fetch(url, {
     ...init,
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...csrf(session.csrfToken) },
+    headers: { ...init.headers, 'Content-Type': 'application/json', ...csrf(session.csrfToken) },
   });
 });
 export const submitWebAuth = createLocalAuthClient('/api/auth', webTransport);
+export const requestWebProfile = (accountId: string) => createProfileClient('/api/auth', accountId, (url, init) => {
+  if (init?.method === 'GET') return fetch(url, { ...init, credentials: 'same-origin', cache: 'no-store' });
+  return webTransport(url, init);
+});
+
 
 export function useWebSession(enabled: boolean) {
   const [session, setSession] = useState<SessionResult>(guest);

@@ -109,6 +109,40 @@ test('auth schema on actual PostgreSQL', async t => {
     }
     sql(`UPDATE muse_auth.users SET status='active',role='member' WHERE id='${a}'`);
   });
+  await t.test('profile defaults, owner-scoped read/write, stale revision and narrow grants', async () => {
+    const read = (subject, owner) => JSON.parse(sql(`SET ROLE muse_auth_runtime;
+      SELECT muse_auth.read_account_profile('${subject}','${owner}');`));
+    const fixture = { revision: 0, displayName: 'นารา', handle: 'nara_fixture', bio: 'Design UI',
+      visibility: 'private', interests: ['mobile','minimal'], onboardingComplete: true,
+      locale: 'th', theme: 'dark', alerts: true };
+    const statement = (subject, owner, profile) => `SET ROLE muse_auth_runtime;
+      SELECT muse_auth.update_account_profile('${subject}','${owner}', $profile$${JSON.stringify(profile)}$profile$::jsonb);`;
+    const update = (subject, owner, profile) => JSON.parse(sql(statement(subject, owner, profile)));
+    const before = read(subjectA, a).profile;
+    assert.equal(before.visibility, 'private');
+    assert.deepEqual(before.interests, []);
+    assert.equal(before.onboardingComplete, false);
+    assert.deepEqual(read(subjectA, b), { error: 'session_expired' });
+    assert.deepEqual(update(subjectA, b, fixture), { error: 'session_expired' });
+    for (const query of ['SELECT * FROM muse_auth.profiles', `SELECT muse_auth.profile_snapshot('${a}')`])
+      sql(`SET ROLE muse_auth_runtime; ${query}`, false);
+    const result = update(subjectA, a, fixture);
+    assert.deepEqual(result, { status: 'ok', profile: { ...fixture, revision: 1 } });
+    assert.deepEqual(read(subjectA, a), result);
+    assert.deepEqual(update(subjectA, a, fixture), { error: 'conflict' });
+    assert.deepEqual(update(subjectB, b, fixture), { error: 'handle_taken' });
+    assert.equal(read(subjectB, b).profile.revision, 0);
+    assert.deepEqual(update(subjectB, b, { ...fixture, handle: 'other_fixture', interests: ['mobile','mobile'] }), { error: 'invalid_input' });
+    const results = await Promise.all(['one','two'].map(bio => asyncRun('psql',
+      ['-X','--no-password','-v','ON_ERROR_STOP=1','-Atq',process.env.MUSE_AUTH_DATABASE_URL],
+      statement(subjectA,a,{ ...fixture, revision: 1, bio }))));
+    assert.deepEqual(results.map(JSON.parse).map(result => result.error ?? result.status).sort(), ['conflict','ok']);
+    assert.equal(read(subjectA,a).profile.revision, 2);
+    sql(`UPDATE muse_auth.users SET status='suspended' WHERE id='${a}'`);
+    assert.deepEqual(read(subjectA,a), { error: 'session_expired' });
+    assert.deepEqual(update(subjectA,a,fixture), { error: 'session_expired' });
+    sql(`UPDATE muse_auth.users SET status='active' WHERE id='${a}'`);
+  });
   await t.test('migration reapply preserves data and rejects changed historical SQL', () => {
     assert.equal(migrate().status, 0);
     assert.equal(provision(subjectA), a);
@@ -119,10 +153,10 @@ test('auth schema on actual PostgreSQL', async t => {
   });
   await t.test('failed migration rolls back DDL and ledger together, then recovers', () => {
     sql(migrationSql([...actualMigrations(),
-      { name: '003_success_fixture.sql', source: 'CREATE TABLE muse_auth.failure_fixture(id int);' },
-      { name: '004_failure_fixture.sql', source: 'SELECT 1/0;' }]), false, /division by zero/);
+      { name: '004_success_fixture.sql', source: 'CREATE TABLE muse_auth.failure_fixture(id int);' },
+      { name: '005_failure_fixture.sql', source: 'SELECT 1/0;' }]), false, /division by zero/);
     assert.equal(sql("SELECT to_regclass('muse_auth.failure_fixture') IS NULL"), 't');
-    assert.equal(sql("SELECT count(*) FROM muse_auth.schema_migrations WHERE version IN ('003_success_fixture.sql','004_failure_fixture.sql')"), '0');
+    assert.equal(sql("SELECT count(*) FROM muse_auth.schema_migrations WHERE version IN ('004_success_fixture.sql','005_failure_fixture.sql')"), '0');
     assert.equal(migrate().status, 0);
   });
   await t.test('provisioning failure leaves no account or partial child records', () => {
