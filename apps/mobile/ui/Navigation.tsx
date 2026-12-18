@@ -1,9 +1,10 @@
-import Constants from 'expo-constants';
+import { authReturnTo } from '@muse/contracts';
 import Feather from '@expo/vector-icons/Feather';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useState } from 'react';
 import {
+  AppState,
   BackHandler,
   Modal,
   Pressable,
@@ -20,6 +21,9 @@ import {
   filtered,
   readFacet,
   authText,
+  defaultCollection,
+  localAccountText,
+  sessionText,
   journeyCopy,
   isInteractive,
   type Sheet,
@@ -45,6 +49,7 @@ import {
 } from '@muse/design';
 import { Label, styles, useDisplay } from './Components';
 import { useSession } from './Session';
+import { useLocalSession } from './LocalSession';
 import { Directory, Auth, Blocks } from './Screens';
 import { ActionSheet, Product } from './Journeys';
 import { Artwork } from './Artwork';
@@ -95,10 +100,30 @@ export default function Navigation() {
     setPending(undefined);
   }
   const [query, setQuery] = useState(route.query);
-  const configuredOrigin: unknown = Constants.expoConfig?.extra?.localAccountOrigin;
-  const localOrigin = auth && !review && typeof configuredOrigin === 'string' &&
-    /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(configuredOrigin) ? configuredOrigin : undefined;
-  const guard = access(route, localOrigin ? 'guest' : role, 'native');
+  const { enabled, session, hasHandle, pending: ending, reload, logout, intent, remember } = useLocalSession();
+  const live = enabled && !review && name !== 'directory';
+  const guard = access(route, live ? 'guest' : role, 'native');
+  const signedIn = 'status' in session && session.status === 'authenticated' && !ending;
+  const labels = sessionText[locale];
+  const resume = signedIn && intent && intent.deadline > Date.now() && item &&
+    detail(item) === intent.path && authReturnTo(intent.path) === intent.path;
+  const [picker, setPicker] = useState<string>();
+  useFocusEffect(
+    useCallback(() => {
+      if (!live) return;
+      void reload();
+      const listener = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void reload();
+      });
+      const timer = setInterval(() => {
+        if (AppState.currentState === 'active') void reload();
+      }, 30000);
+      return () => {
+        listener.remove();
+        clearInterval(timer);
+      };
+    }, [live, reload]),
+  );
   const home = name === 'home' && !review;
   const feedTab = feed.some((x) => x === name);
   const items = filtered(
@@ -109,14 +134,17 @@ export default function Navigation() {
   const w = Math.floor((inner - (count - 1) * gap) / count);
   function go(path: string, replace = false) {
     setPanel(false);
+    setPicker(undefined);
+    if (intent && path !== intent.path && !path.startsWith('/auth/')) remember();
     if (path === url) return;
     if (replace) router.replace(path as Href);
     else router.navigate(path as Href);
   }
   const back = useCallback(() => {
+    if (intent) remember();
     if (router.canGoBack()) router.back();
     else router.replace(fallback(resolveRoute(url)) as Href);
-  }, [url]);
+  }, [intent, remember, url]);
   useFocusEffect(
     useCallback(() => {
       const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -175,6 +203,13 @@ export default function Navigation() {
         accessibilityLabel={`${on ? t.saved : t.save} ${idea.title}`}
         style={[s.icon, { backgroundColor: colors.surface, width: 44 }]}
         onPress={() => {
+          if (live) {
+            const path = detail(idea);
+            if (authReturnTo(path) !== path) return;
+            remember(path);
+            go(signedIn ? path : `/auth/sign-in?returnTo=${encodeURIComponent(path)}`);
+            return;
+          }
           if (role === 'guest') show(idea, 'login');
           else if (item) show(idea, 'select');
           else toggle(idea.id);
@@ -236,8 +271,10 @@ export default function Navigation() {
       return (
         <>
           <Label>{t.memberOnly}</Label>
-          {guestLinks}
-          {button(t.continue, () => changeRole('member'))}
+          {live ? <><Label>{labels.privatePreview}</Label>{entry('directory')}</> : <>
+            {guestLinks}
+            {button(t.continue, () => changeRole('member'))}
+          </>}
         </>
       );
     if (name === 'directory') return <Directory go={go} />;
@@ -250,7 +287,7 @@ export default function Navigation() {
           }}
           screen={screen}
           go={go}
-          localOrigin={localOrigin}
+          localAccount={live}
           returnTo={options.get('returnTo') ?? undefined}
           width={inner}
           review={!!review}
@@ -262,10 +299,23 @@ export default function Navigation() {
         <View style={{ gap: 16 }}>
           <Artwork item={item} width={Math.min(430, inner)} />
           <Label variant="Section">{item.title}</Label>
-          <View style={styles.row}>
-            {bookmark(item)}
-            <Label>{state.saved.find((m) => m.id === item.id)?.collection ?? t.save}</Label>
-          </View>
+          {resume ? (
+            <View testID={`resume-save-${item.id}`} style={{ gap: 8 }}>
+              {picker === item.id ? (
+                <>
+                  <Label variant="Section">{labels.demoSave}</Label>
+                  <Label>{labels.previewOnly}</Label>
+                  <Label>{defaultCollection}</Label>
+                  {button(labels.close, () => { setPicker(undefined); remember(); })}
+                </>
+              ) : button(labels.resume, () => setPicker(item.id))}
+            </View>
+          ) : (
+            <View style={styles.row}>
+              {bookmark(item)}
+              <Label>{state.saved.find((m) => m.id === item.id)?.collection ?? t.save}</Label>
+            </View>
+          )}
         </View>
       );
     if (name === 'library' && (review || items.length === 0)) return null;
@@ -408,7 +458,7 @@ export default function Navigation() {
             ) : (
               searchBox
             )}
-            {!localOrigin && button(t.demo, () => {
+            {!live && button(t.demo, () => {
               setPending(undefined);
               setPanel(true);
             })}
@@ -420,6 +470,18 @@ export default function Navigation() {
                 ? icon('notifications')
                 : account.map((key) => icon(key))}
           </View>
+          {live && !isolated && (
+            <View style={styles.row} accessibilityLabel={labels.account} accessibilityLiveRegion="polite">
+              {signedIn ? <Label>{labels.authenticated}</Label>
+                : 'error' in session && session.error === 'session_expired' ? <Label>{labels.expired}</Label>
+                : 'error' in session ? <Label>{localAccountText[locale].unavailable}</Label>
+                : session.status === 'signed_out' && !session.providerRevoked ? <Label>{labels.unconfirmed}</Label> : null}
+              {ending ? <Label>{localAccountText[locale].waiting}</Label>
+                : hasHandle ? button(labels.logout, () => void logout())
+                : button(authText(locale).login, () => go('/auth/sign-in'))}
+              {'error' in session && session.error === 'unavailable' && button(labels.retry, () => void reload())}
+            </View>
+          )}
           {feedTab && (
             <ScrollView
               horizontal

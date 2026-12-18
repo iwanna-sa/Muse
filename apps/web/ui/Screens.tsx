@@ -209,7 +209,8 @@ export function Auth({
   signIn,
   localAccounts,
   returnTo,
-}: PageProps & { back: () => void; signIn: () => void; localAccounts: boolean; returnTo?: string }) {
+  onSessionChange,
+}: PageProps & { back: () => void; signIn: () => void; localAccounts: boolean; returnTo?: string; onSessionChange: () => void }) {
   const t = authText(locale);
   const { id } = screen;
   const welcome = id === 'S01',
@@ -244,7 +245,7 @@ export function Auth({
           </>
         ) : localAccounts ? (
           <LocalAccount initial={login ? 'login' : signup ? 'register' : 'recovery'} locale={locale}
-            go={go} back={back} returnTo={returnTo} />
+            go={go} back={back} returnTo={returnTo} onSessionChange={onSessionChange} />
         ) : (
           <>
             <div className="sheet-head">

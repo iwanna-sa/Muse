@@ -1,10 +1,14 @@
 'use client';
 
 import { ActionSheet, Product } from './Journeys';
+import { useWebSession } from './WebSession';
+import { authReturnTo } from '@muse/contracts';
 import {
   initial as initialSession,
   journey,
   authText,
+  localAccountText,
+  sessionText,
   journeyCopy,
   readFacet,
   filtered,
@@ -122,6 +126,8 @@ export default function Navigation({ initial, localAccounts = false }: { initial
   const { role } = state;
   const saved = state.saved.map((m) => m.id);
   const [pending, setPending] = useState<{ idea: Idea; step: Sheet }>();
+  const [intent, setIntent] = useState<{ path: string; deadline: number }>();
+  const [showPicker, setShowPicker] = useState(false);
   const [width, setWidth] = useState(1440);
   const [filter, setFilter] = useState('');
   const [query, setQuery] = useState(route.query);
@@ -129,8 +135,18 @@ export default function Navigation({ initial, localAccounts = false }: { initial
   const search = useRef<HTMLInputElement>(null);
   const t = navText[prefs.locale];
   const mode = copy[prefs.locale];
-  const localAccount = Boolean(localAccounts && auth && !review);
-  const guard = access(route, localAccount ? 'guest' : role, 'web');
+  const live = localAccounts && !review && !index;
+  const localAccount = live && Boolean(auth);
+  const { session, reload, logout, hasHandle, pending: ending } = useWebSession(live);
+  const signedIn = 'status' in session && session.status === 'authenticated' && !ending;
+  const labels = sessionText[prefs.locale];
+  const guard = access(route, live ? 'guest' : role, 'web');
+  const resume = signedIn && intent && intent.deadline > Date.now() && item &&
+    detail(item) === intent.path && authReturnTo(intent.path) === intent.path;
+  useEffect(() => {
+    if (!auth && intent && url !== intent.path) setIntent(undefined);
+    setShowPicker(false);
+  }, [url, auth, intent]);
   const activeFeed = feed.some((x) => x === name);
   const compact = width < 600;
   useLayoutEffect(() => {
@@ -208,6 +224,13 @@ export default function Navigation({ initial, localAccounts = false }: { initial
     openDemo();
   }
   function toggle(idea: Idea) {
+    if (live) {
+      const path = detail(idea);
+      if (authReturnTo(path) !== path) return;
+      setIntent({ path, deadline: Date.now() + 10 * 60 * 1000 });
+      go(signedIn ? path : `/auth/sign-in?returnTo=${encodeURIComponent(path)}`);
+      return;
+    }
     if (role === 'guest') show(idea, 'login');
     else if (item) show(idea, 'select');
     else if (saved.includes(idea.id)) dispatch({ type: 'remove', id: idea.id });
@@ -275,6 +298,24 @@ export default function Navigation({ initial, localAccounts = false }: { initial
       {link('/auth/sign-in', authText(prefs.locale).login)}
     </div>
   );
+  const sessionControls = (
+    <section className="pills guest-links" aria-label={labels.account}>
+      {signedIn ? <output>{labels.authenticated}</output>
+        : 'error' in session && session.error === 'session_expired' ? <output>{labels.expired}</output>
+        : 'error' in session ? <output>{localAccountText[prefs.locale].unavailable}</output>
+        : session.status === 'signed_out' && !session.providerRevoked ? <output>{labels.unconfirmed}</output> : null}
+      {hasHandle || ending ? (
+        <button type="button" className="chip" disabled={ending} onClick={() => {
+          setIntent(undefined);
+          void logout();
+        }}>{labels.logout}</button>
+      ) : null}
+      {!signedIn && !ending && link('/auth/sign-in', authText(prefs.locale).login)}
+      {'error' in session && session.error === 'unavailable' && (
+        <button type="button" className="chip" onClick={() => void reload()}>{labels.retry}</button>
+      )}
+    </section>
+  );
   function content() {
     if (guard === 'signedIn')
       return (
@@ -295,10 +336,12 @@ export default function Navigation({ initial, localAccounts = false }: { initial
           {guard === 'member' ? (
             <>
               {' '}
-              {guestLinks}
-              <button type="button" className="cta" onClick={() => changeRole('member')}>
-                {t.continue}
-              </button>
+              {live ? <p>{labels.privatePreview} {entry('directory')}</p> : <>
+                {guestLinks}
+                <button type="button" className="cta" onClick={() => changeRole('member')}>
+                  {t.continue}
+                </button>
+              </>}
             </>
           ) : (
             <p>{t.noAccess}</p>
@@ -320,6 +363,7 @@ export default function Navigation({ initial, localAccounts = false }: { initial
           review={!!review}
           back={back}
           localAccounts={localAccount}
+          onSessionChange={() => void reload()}
           returnTo={new URLSearchParams(url.split('?')[1]).get('returnTo') ?? undefined}
           signIn={() => {
             changeRole('member');
@@ -334,7 +378,18 @@ export default function Navigation({ initial, localAccounts = false }: { initial
           <div>
             <h2>{item.title}</h2>
             <p>{item.subtitle}</p>
-            {saveButton(item)}
+            {resume ? (
+              <section data-resume-save={item.id}>
+                {showPicker ? (
+                  <>
+                    <h3>{labels.demoSave}</h3>
+                    <p>{labels.previewOnly}</p>
+                    <button type="button" disabled>{defaultCollection}</button>
+                    <button type="button" onClick={() => setIntent(undefined)}>{labels.close}</button>
+                  </>
+                ) : <button type="button" className="cta" onClick={() => setShowPicker(true)}>{labels.resume}</button>}
+              </section>
+            ) : saveButton(item)}
             {!review && saved.includes(item.id) && (
               <p>{state.saved.find((m) => m.id === item.id)?.collection}</p>
             )}
@@ -481,7 +536,7 @@ export default function Navigation({ initial, localAccounts = false }: { initial
             >
               {prefs.locale === 'en' ? 'TH' : 'EN'}
             </button>
-            {!localAccount && <button type="button" data-demo={role} className="chip" onClick={() => openDemo()}>
+            {!live && <button type="button" data-demo={role} className="chip" onClick={() => openDemo()}>
               {t.demo}
             </button>}
           </div>
@@ -495,14 +550,14 @@ export default function Navigation({ initial, localAccounts = false }: { initial
                 </>
               )}
               {!compact && renderSearch()}
-              <button
+              {live ? sessionControls : <button
                 className="demo-chip"
                 type="button"
                 data-demo={role}
                 onClick={() => openDemo()}
               >
                 {t.demo} · {t[role]}
-              </button>
+              </button>}
               {account
                 .filter((key) => !compact || key === 'notifications')
                 .map((key) => link(paths[key], <Icon name={key} />, 'square', t[key]))}

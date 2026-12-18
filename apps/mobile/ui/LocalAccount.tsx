@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { AccessibilityInfo, TextInput, View } from 'react-native';
 import {
   authReturnTo,
-  createLocalAuthClient,
   localAuthFields,
   type AuthAction,
   type AuthError,
@@ -10,23 +9,23 @@ import {
   type LocalAuthField,
   type LocalAuthForm,
 } from '@muse/contracts';
-import { authText, localAccountText } from '@muse/design';
+import { authText, localAccountText, sessionText } from '@muse/design';
 import { Action, Label, styles, Toggle, useDisplay } from './Components';
+import { useLocalSession } from './LocalSession';
 
 const empty: LocalAuthForm = { email: '', name: '', password: '', code: '', agreed: false };
 
 export function LocalAccount({
   initial,
-  origin,
   go,
   returnTo,
 }: {
   initial: 'login' | 'register' | 'recovery';
-  origin: string;
   go: (path: string, replace?: boolean) => void;
   returnTo?: string;
 }) {
   const { locale, colors } = useDisplay();
+  const { submit } = useLocalSession();
   const t = authText(locale);
   const copy = localAccountText[locale];
   const [action, setAction] = useState<AuthAction>(initial);
@@ -86,7 +85,7 @@ export function LocalAccount({
     setBusy(true);
     setInvalid(undefined);
     setError(undefined);
-    const result = await createLocalAuthClient(`${origin}/v1/auth`)(action, valid.fields);
+    const result = await submit(action, valid.fields);
     setShow(false);
     setForm((current) => ({ ...current, password: '', code: '' }));
     locked.current = false;
@@ -172,7 +171,7 @@ export function LocalAccount({
       {finished ? (
         <Action
           primary
-          text={notice.status === 'signed_in' ? t.guest : t.login}
+          text={notice.status === 'signed_in' ? sessionText[locale].proceed : t.login}
           onPress={() =>
             notice.status === 'signed_in' ? go(authReturnTo(notice.returnTo), true) : signIn()
           }

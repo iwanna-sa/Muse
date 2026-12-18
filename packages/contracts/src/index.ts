@@ -137,7 +137,7 @@ const authResults = {
   recovery: 'recovery_requested',
   reset: 'password_reset',
 } as const;
-export type AuthSuccess = { status: (typeof authResults)[AuthAction]; returnTo?: string };
+export type AuthSuccess = { status: (typeof authResults)[AuthAction]; returnTo?: string; nativeToken?: string; sessionSeconds?: number };
 export const authErrors = [
   'invalid_input',
   'invalid_credentials',
@@ -147,7 +147,20 @@ export const authErrors = [
 ] as const;
 export type AuthError = (typeof authErrors)[number];
 export type AuthResult = AuthSuccess | { error: AuthError };
-const publicReturns = ['/', '/explore', '/screens', '/templates', '/resources'] as const;
+export type SessionResult =
+  | { status: 'authenticated'; accountId: string; expiresAt: number }
+  | { status: 'guest' | 'refresh_required' }
+  | { status: 'signed_out'; providerRevoked: boolean }
+  | { error: 'session_expired' | 'unavailable' };
+export const validSessionToken = (value: unknown): value is string =>
+  typeof value === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(value);
+
+const publicReturns = [
+  '/', '/explore', '/screens', '/templates', '/resources',
+  '/ideas/juniper', '/templates/sora', '/ideas/forma', '/resources/tempo',
+  '/case-studies/nori', '/templates/orbit', '/templates/sunday', '/ideas/kado',
+  '/resources/mika', '/case-studies/field', '/resources/tide', '/ideas/terra',
+] as const;
 export function authReturnTo(value: unknown): string {
   return publicReturns.find((path) => path === value) ?? '/';
 }
@@ -175,7 +188,7 @@ export function validLocalAuthName(value: string) {
 export function validEmailCode(value: string) {
   return /^[0-9]{6}$/.test(value);
 }
-export function createLocalAuthClient(endpoint: string, send: Transport = fetch) {
+export function createLocalAuthClient(endpoint: string, send: Transport = fetch, native = false) {
   return async (action: AuthAction, fields: AuthFields): Promise<AuthResult> => {
     const controller = new AbortController();
     const deadline = setTimeout(() => controller.abort(), 20000);
@@ -192,7 +205,10 @@ export function createLocalAuthClient(endpoint: string, send: Transport = fetch)
       const body = await response.json();
       if (response.ok && body?.status === authResults[action])
         return action === 'login'
-          ? { status: body.status, returnTo: authReturnTo(body.returnTo) }
+          ? native && !validSessionToken(body.nativeToken)
+            ? { error: 'unavailable' }
+            : { status: body.status, returnTo: authReturnTo(body.returnTo),
+                ...(native ? { nativeToken: body.nativeToken } : {}) }
           : { status: body.status };
       if (!response.ok && authErrors.includes(body?.error)) return { error: body.error };
     } catch {

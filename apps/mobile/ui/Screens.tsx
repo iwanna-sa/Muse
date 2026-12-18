@@ -104,8 +104,8 @@ function Collage({ width }: { width: number }) {
     </View>
   );
 }
-export function Auth({ screen, review, go, width, signIn, localOrigin, returnTo }: PageProps & {
-  signIn: () => void; localOrigin?: string; returnTo?: string;
+export function Auth({ screen, review, go, width, signIn, localAccount, returnTo }: PageProps & {
+  signIn: () => void; localAccount?: boolean; returnTo?: string;
 }) {
   const { locale, colors } = useDisplay();
   const t = authText(locale);
@@ -153,11 +153,11 @@ export function Auth({ screen, review, go, width, signIn, localOrigin, returnTo 
           </Label>
           <Action primary text={t.signup} onPress={() => to('S03')} />
           <Action text={t.login} onPress={() => to('S02')} />
-          {!localOrigin && <Label variant="Caption" style={muted}>{t.terms}</Label>}
+          {!localAccount && <Label variant="Caption" style={muted}>{t.terms}</Label>}
           <Action text={t.guest} onPress={() => to('S06')} />
         </>
-      ) : localOrigin ? (
-        <LocalAccount initial={login ? 'login' : signup ? 'register' : 'recovery'} origin={localOrigin}
+      ) : localAccount ? (
+        <LocalAccount initial={login ? 'login' : signup ? 'register' : 'recovery'}
           go={go} returnTo={returnTo} />
       ) : (
         <>

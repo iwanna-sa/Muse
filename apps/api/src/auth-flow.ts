@@ -12,6 +12,7 @@ import {
   type Transport,
 } from '@muse/contracts';
 import { readAuthSchemaConfig } from './auth-config.ts';
+import { maxSessionSeconds, type ProviderSession } from './auth-session.ts';
 
 type LocalConfig = {
   mode: 'local-email';
@@ -20,6 +21,7 @@ type LocalConfig = {
   anonKey?: string;
   consentKey: string;
   databaseUrl: string;
+  sessionSeconds: number;
 };
 type Consent = { revision: typeof localConsent; acceptedAt: string };
 type Reply = { http: number; body: AuthResult };
@@ -35,10 +37,11 @@ export function readAuthFlowConfig(
     MUSE_AUTH_ISSUER: issuer,
     MUSE_AUTH_ANON_KEY: anonKey,
     MUSE_AUTH_CONSENT_KEY: consentKey,
+    MUSE_AUTH_SESSION_SECONDS: sessionSeconds,
   } = env;
   if (
     mode === 'disabled' &&
-    [url, issuer, anonKey, consentKey].every((value) => value === undefined)
+    [url, issuer, anonKey, consentKey, sessionSeconds].every((value) => value === undefined)
   )
     return { mode };
   const port = url?.match(/^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})(?:\/auth\/v1)?$/)?.[1];
@@ -51,10 +54,12 @@ export function readAuthFlowConfig(
     issuer !== url ||
     !consentKey ||
     !/^[0-9a-f]{64}$/i.test(consentKey) ||
+    (sessionSeconds !== undefined && (!/^[1-9]\d{0,4}$/.test(sessionSeconds) || Number(sessionSeconds) > maxSessionSeconds)) ||
     (anonKey !== undefined && !/^[\w.-]{1,4096}$/.test(anonKey))
   )
     throw new RangeError('Auth flows require a matching local provider and local schema');
-  return { mode, url, issuer, anonKey, consentKey, databaseUrl: schema.databaseUrl };
+  return { mode, url, issuer, anonKey, consentKey, databaseUrl: schema.databaseUrl,
+    sessionSeconds: sessionSeconds === undefined ? maxSessionSeconds : Number(sessionSeconds) };
 }
 
 const fields = {
@@ -114,14 +119,7 @@ class ProviderError extends Error {
 }
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-export function createAuthFlow(
-  config: LocalConfig | { mode: 'disabled' },
-  provision: (subject: string, consent: Consent) => Promise<void>,
-  send: Transport = fetch,
-): (action: AuthAction, body: unknown) => Promise<Reply> {
-  if (config.mode === 'disabled') return async () => fail(503, 'unavailable');
-  const { url, issuer, anonKey, consentKey } = config;
-
+function createProvider({ url, anonKey }: LocalConfig, send: Transport) {
   async function provider(
     path: string,
     method: 'GET' | 'POST' | 'PUT',
@@ -145,9 +143,94 @@ export function createAuthFlow(
     const payload = object(await response.json().catch(() => undefined));
     if (!response.ok)
       throw new ProviderError(response.status, payload?.error_code ?? payload?.code);
+    if (response.status === 204) return {};
     if (!payload) throw Error('Invalid local provider response');
     return payload;
   }
+  return provider;
+}
+
+async function verifiedToken(provider: ReturnType<typeof createProvider>, issuer: string, token: unknown) {
+  if (typeof token !== 'string' || token.length > 8192 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token))
+    return;
+  const user = await provider('/user', 'GET', undefined, token);
+  // Decode only the exact JWT already authenticated by the pinned provider.
+  let claims: Json | undefined;
+  try {
+    claims = object(JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')));
+  } catch {
+    return;
+  }
+  const { id, email, email_confirmed_at: confirmedAt } = user;
+  if (
+    typeof id !== 'string' || !uuid.test(id) || typeof email !== 'string' ||
+    user.is_anonymous === true || typeof confirmedAt !== 'string' ||
+    !Number.isFinite(Date.parse(confirmedAt)) || claims?.sub !== id ||
+    claims.iss !== issuer || claims.aud !== 'authenticated' || typeof claims.exp !== 'number' ||
+    !Number.isSafeInteger(claims.exp) || claims.exp <= Date.now() / 1000
+  ) return;
+  return { id, email: email.toLowerCase(), user, claims, token, expiresAt: claims.exp * 1000 };
+}
+
+function credentials(raw: Json, verified: Awaited<ReturnType<typeof verifiedToken>>): ProviderSession | undefined {
+  const sessionId = verified?.claims.session_id;
+  const refreshToken = raw.refresh_token;
+  if (!verified || typeof sessionId !== 'string' || !uuid.test(sessionId) ||
+      typeof refreshToken !== 'string' || !/^[A-Za-z0-9_-]{1,1024}$/.test(refreshToken)) return;
+  return { subject: verified.id, sessionId, accessToken: verified.token, refreshToken, expiresAt: verified.expiresAt };
+}
+
+function providerSessionGone(error: unknown) {
+  return error instanceof ProviderError &&
+    ([401, 403, 404].includes(error.status) ||
+       (error.status === 400 && ['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found', 'session_expired'].includes(String(error.code))));
+}
+
+export function providerSessions(config: LocalConfig, send: Transport = fetch) {
+  const provider = createProvider(config, send);
+  return {
+    async check(current: ProviderSession) {
+      try {
+        const verified = await verifiedToken(provider, config.issuer, current.accessToken);
+        return verified?.id === current.subject && verified.claims.session_id === current.sessionId;
+      } catch (error) {
+        if (providerSessionGone(error)) return false;
+        throw error;
+      }
+    },
+    async refresh(current: ProviderSession) {
+      try {
+        const raw = await provider('/token?grant_type=refresh_token', 'POST', { refresh_token: current.refreshToken });
+        return credentials(raw, await verifiedToken(provider, config.issuer, raw.access_token));
+      } catch (error) {
+        if (providerSessionGone(error)) return;
+        throw error;
+      }
+    },
+    async revoke(current: ProviderSession) {
+      try {
+        await provider('/logout?scope=local', 'POST', undefined, current.accessToken);
+      } catch (error) {
+        if (!(error instanceof ProviderError && error.code === 'session_not_found')) throw error;
+      }
+    },
+  };
+}
+
+type Lifecycle = {
+  issue: (credentials: ProviderSession & { accountId: string }) => string;
+  clearSubject: (subject: string) => void;
+};
+
+export function createAuthFlow(
+  config: LocalConfig | { mode: 'disabled' },
+  provision: (subject: string, consent: Consent) => Promise<string | undefined>,
+  send: Transport = fetch,
+  lifecycle?: Lifecycle,
+): (action: AuthAction, body: unknown) => Promise<Reply> {
+  if (config.mode === 'disabled') return async () => fail(503, 'unavailable');
+  const { issuer, consentKey } = config;
+  const provider = createProvider(config, send);
 
   function signature(email: string, receipt: Consent) {
     return createHmac('sha256', Buffer.from(consentKey, 'hex'))
@@ -156,37 +239,9 @@ export function createAuthFlow(
   }
 
   async function verified(session: Json, email: string) {
-    const token = session.access_token;
-    if (typeof token !== 'string' || token.length > 8192 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token))
-      return;
-    const user = await provider('/user', 'GET', undefined, token);
-    // These claims are used only after the pinned provider verifies this exact token.
-    let claims: Json | undefined;
-    try {
-      claims = object(
-        JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')),
-      );
-    } catch {
-      return;
-    }
-    const id = user.id;
-    const confirmedAt = user.email_confirmed_at;
-    if (
-      typeof id !== 'string' ||
-      !uuid.test(id) ||
-      typeof user.email !== 'string' ||
-      user.email.toLowerCase() !== email ||
-      user.is_anonymous === true ||
-      typeof confirmedAt !== 'string' ||
-      !Number.isFinite(Date.parse(confirmedAt)) ||
-      claims?.sub !== id ||
-      claims.iss !== issuer ||
-      claims.aud !== 'authenticated' ||
-      typeof claims.exp !== 'number' ||
-      !Number.isSafeInteger(claims.exp) ||
-      claims.exp <= Date.now() / 1000
-    )
-      return;
+    const identity = await verifiedToken(provider, issuer, session.access_token);
+    if (!identity || identity.email !== email) return;
+    const { user } = identity;
     const raw = object(object(user.user_metadata)?.muse_consent);
     if (
       !raw ||
@@ -201,7 +256,7 @@ export function createAuthFlow(
       return;
     const receipt = { revision: localConsent, acceptedAt: raw.acceptedAt } as const;
     if (!timingSafeEqual(signature(email, receipt), Buffer.from(raw.mac, 'hex'))) return;
-    return { id, receipt, token };
+    return { ...identity, receipt };
   }
 
   async function confirmationRequired() {
@@ -236,8 +291,15 @@ export function createAuthFlow(
         const session = await provider('/token?grant_type=password', 'POST', { email, password });
         const identity = await verified(session, email);
         if (!identity) return fail(401, 'invalid_credentials');
-        await provision(identity.id, identity.receipt);
-        return { http: 200, body: { status: 'signed_in', returnTo: authReturnTo(returnTo) } };
+        const sessionCredentials = credentials(session, identity);
+        if (lifecycle && !sessionCredentials) return fail(401, 'invalid_credentials');
+        const accountId = await provision(identity.id, identity.receipt);
+        if (lifecycle && !accountId) return fail(503, 'unavailable');
+        const nativeToken = lifecycle && accountId && sessionCredentials
+          ? lifecycle.issue({ ...sessionCredentials, accountId })
+          : undefined;
+        return { http: 200, body: { status: 'signed_in', returnTo: authReturnTo(returnTo),
+          ...(nativeToken ? { nativeToken, sessionSeconds: config.sessionSeconds } : {}) } };
       }
       const type = action === 'confirm' ? 'signup' : 'recovery';
       const session = await provider('/verify', 'POST', { email, token: code, type });
@@ -245,6 +307,7 @@ export function createAuthFlow(
       if (!identity) return fail(400, 'invalid_code');
       if (action === 'confirm') return { http: 200, body: { status: 'confirmed' } };
       await provider('/user', 'PUT', { password }, identity.token);
+      lifecycle?.clearSubject(identity.id);
       return { http: 200, body: { status: 'password_reset' } };
     } catch (error) {
       if (!(error instanceof ProviderError) || error.status >= 500) return fail(503, 'unavailable');

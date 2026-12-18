@@ -80,4 +80,4 @@ export * from './directory.ts';
 export * from './previews.ts';
 export * from './journeys.ts';
 
-export { localAccountText } from './local-account.ts';
+export { localAccountText, sessionText } from './local-account.ts';

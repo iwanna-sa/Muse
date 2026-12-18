@@ -1,6 +1,12 @@
 # Muse changelog
 
-## Unreleased · CP4.2
+## Unreleased · CP4.3
+
+- Added loopback-only Muse sessions backed by verified Supabase identities, scoped logout, expiry and serialized provider renewal.
+- Web sessions use a Secure HttpOnly cookie with same-origin and per-session CSRF validation. Native stores the device handle in Expo SecureStore.
+- Guest sign-in can return to the original public reference and reopen a collection picker preview. Demo role switches and private product writes stay outside the local account mode.
+
+## CP4.2
 
 - Added opt-in loopback email registration, confirmation, password sign-in and recovery for fictional accounts.
 - Added bilingual web and native forms, local terms, validation, pending and error feedback, and safe continuation to guest browsing.
