@@ -20,7 +20,7 @@ async function freePort() {
   return String(port);
 }
 
-async function probe(cwd, args, path, verify) {
+async function probe(cwd, args, path, verify, settings = {}) {
   const port = await freePort();
   const child = spawn(process.execPath, args, {
     cwd,
@@ -30,6 +30,7 @@ async function probe(cwd, args, path, verify) {
       PORT: port,
       MUSE_ENV: 'local',
       MUSE_API_ORIGIN: `http://127.0.0.1:${port}`,
+      ...settings,
     },
   });
   try {
@@ -72,7 +73,12 @@ await probe('apps/api', ['dist/main.js'], '/health', async (response) => {
   assert.equal((await fetch(status)).headers.get('cache-control'), 'no-store');
   assert.equal((await fetch(new URL('/v1/status?environment=production', origin))).status, 400);
   assert.equal((await fetch(status, { method: 'POST' })).status, 404);
-  console.log('PASS typed client and loopback /v1/status contract');
+  const auth = await fetch(new URL('/v1/auth/login', origin), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+  });
+  assert.equal(auth.status, 404);
+  assert.equal(auth.headers.get('cache-control'), 'no-store');
+  console.log('PASS typed client, loopback /v1/status contract and default disabled auth');
 });
 await probe(
   'apps/web',
@@ -80,6 +86,10 @@ await probe(
   '/',
   async (response, url) => {
     assert.match(await response.text(), /<h1>Muse<\/h1>/);
+    if (process.argv.includes('--auth-ui')) {
+      const { checkAuthUi } = await import('./auth-ui.mjs');
+      await checkAuthUi(url, false);
+    }
     if (process.argv.includes('--parity')) {
       const { checkParity } = await import('./parity.mjs');
       await checkParity(url);
@@ -102,6 +112,11 @@ await probe(
     }
   },
 );
+if (process.argv.includes('--auth-ui')) {
+  const { checkAuthUi } = await import('./auth-ui.mjs');
+  await probe('apps/web', [require.resolve('next/dist/bin/next'), 'start', '-H', host], '/',
+    async (_response, url) => checkAuthUi(url, true), { MUSE_AUTH_FLOWS: 'local-email' });
+}
 const mobile = 'apps/mobile/dist';
 const metadata = JSON.parse(readFileSync(`${mobile}/metadata.json`, 'utf8'));
 for (const platform of ['android', 'ios']) {

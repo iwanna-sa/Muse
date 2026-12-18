@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import Feather from '@expo/vector-icons/Feather';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -63,7 +64,7 @@ export default function Navigation() {
   const params = useLocalSearchParams();
   const parts = Array.isArray(params.slug) ? params.slug : [];
   const options = new URLSearchParams();
-  for (const key of ['q', 'type', 'platform', 'facet', 'draft']) {
+  for (const key of ['q', 'type', 'platform', 'facet', 'draft', 'returnTo']) {
     const value = params[key];
     if (typeof value === 'string') options.set(key, value);
   }
@@ -94,7 +95,10 @@ export default function Navigation() {
     setPending(undefined);
   }
   const [query, setQuery] = useState(route.query);
-  const guard = access(route, role, 'native');
+  const configuredOrigin: unknown = Constants.expoConfig?.extra?.localAccountOrigin;
+  const localOrigin = auth && !review && typeof configuredOrigin === 'string' &&
+    /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(configuredOrigin) ? configuredOrigin : undefined;
+  const guard = access(route, localOrigin ? 'guest' : role, 'native');
   const home = name === 'home' && !review;
   const feedTab = feed.some((x) => x === name);
   const items = filtered(
@@ -103,9 +107,11 @@ export default function Navigation() {
   );
   const count = Math.min(columns(usable), Math.max(items.length, 1));
   const w = Math.floor((inner - (count - 1) * gap) / count);
-  function go(path: string) {
+  function go(path: string, replace = false) {
     setPanel(false);
-    if (path !== url) router.navigate(path as Href);
+    if (path === url) return;
+    if (replace) router.replace(path as Href);
+    else router.navigate(path as Href);
   }
   const back = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -244,6 +250,8 @@ export default function Navigation() {
           }}
           screen={screen}
           go={go}
+          localOrigin={localOrigin}
+          returnTo={options.get('returnTo') ?? undefined}
           width={inner}
           review={!!review}
         />
@@ -400,7 +408,7 @@ export default function Navigation() {
             ) : (
               searchBox
             )}
-            {button(t.demo, () => {
+            {!localOrigin && button(t.demo, () => {
               setPending(undefined);
               setPanel(true);
             })}

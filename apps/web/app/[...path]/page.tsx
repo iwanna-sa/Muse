@@ -1,3 +1,4 @@
+import { isLocalAccountMode } from '@muse/contracts';
 import Navigation from '../../ui/Navigation';
 import '../navigation.css';
 
@@ -11,12 +12,13 @@ export default async function Page({
   const { path = [] } = await params;
   const values = await searchParams;
   const search = new URLSearchParams();
-  for (const key of ['platform', 'q', 'type', 'draft', 'facet']) {
+  for (const key of ['platform', 'q', 'type', 'draft', 'facet', 'returnTo']) {
     const value = values[key];
     if (typeof value === 'string') search.set(key, value);
   }
   return (
     <Navigation
+      localAccounts={isLocalAccountMode(process.env)}
       initial={`/${path.map(encodeURIComponent).join('/')}${search.size ? `?${search}` : ''}`}
     />
   );

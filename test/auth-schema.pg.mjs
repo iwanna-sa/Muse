@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { migrationSql } from '../scripts/auth-postgres.mjs';
 import { readAuthSchemaConfig } from '../apps/api/src/auth-config.ts';
@@ -25,6 +25,8 @@ const sql = (input, ok = true, errorPattern) => {
   if (errorPattern) assert.match(result.stderr, errorPattern);
   return result.stdout.trim();
 };
+const actualMigrations = () => readdirSync('apps/api/migrations').filter((name) => name.endsWith('.sql'))
+  .sort().map((name) => ({ name, source: readFileSync(`apps/api/migrations/${name}`, 'utf8') }));
 const subjectA = '11111111-1111-4111-8111-111111111111';
 const subjectB = '22222222-2222-4222-8222-222222222222';
 
@@ -110,16 +112,17 @@ test('auth schema on actual PostgreSQL', async t => {
   await t.test('migration reapply preserves data and rejects changed historical SQL', () => {
     assert.equal(migrate().status, 0);
     assert.equal(provision(subjectA), a);
-    const source = readFileSync('apps/api/migrations/001_auth.sql', 'utf8');
-    sql(migrationSql([{ name: '001_auth.sql', source: `${source}\n-- changed fixture` }]), false);
+    const changed = actualMigrations();
+    changed[0].source += '\n-- changed fixture';
+    sql(migrationSql(changed), false, /checksum mismatch/);
     sql(migrationSql([]), false);
   });
   await t.test('failed migration rolls back DDL and ledger together, then recovers', () => {
-    sql(migrationSql([{ name: '001_auth.sql', source: readFileSync('apps/api/migrations/001_auth.sql','utf8') },
-      { name: '002_success_fixture.sql', source: 'CREATE TABLE muse_auth.failure_fixture(id int);' },
-      { name: '003_failure_fixture.sql', source: 'SELECT 1/0;' }]), false, /division by zero/);
+    sql(migrationSql([...actualMigrations(),
+      { name: '003_success_fixture.sql', source: 'CREATE TABLE muse_auth.failure_fixture(id int);' },
+      { name: '004_failure_fixture.sql', source: 'SELECT 1/0;' }]), false, /division by zero/);
     assert.equal(sql("SELECT to_regclass('muse_auth.failure_fixture') IS NULL"), 't');
-    assert.equal(sql("SELECT count(*) FROM muse_auth.schema_migrations WHERE version IN ('002_success_fixture.sql','003_failure_fixture.sql')"), '0');
+    assert.equal(sql("SELECT count(*) FROM muse_auth.schema_migrations WHERE version IN ('003_success_fixture.sql','004_failure_fixture.sql')"), '0');
     assert.equal(migrate().status, 0);
   });
   await t.test('provisioning failure leaves no account or partial child records', () => {
@@ -135,6 +138,28 @@ test('auth schema on actual PostgreSQL', async t => {
       sql('DROP TRIGGER reject_fixture ON muse_auth.preferences; DROP FUNCTION muse_auth.reject_fixture()');
     }
   });
+  await t.test('confirmed registration records immutable revision atomically under the narrow role', async () => {
+    const statement = `SET ROLE muse_auth_provisioner;
+      SELECT muse_auth.complete_supabase_registration('${subjectA}','muse-local-terms-v1','2025-01-01');`;
+    await Promise.all([0, 1].map(() => asyncRun('psql',
+      ['-X', '--no-password', '-v', 'ON_ERROR_STOP=1', '-Atq', process.env.MUSE_AUTH_DATABASE_URL],
+      statement)));
+    sql(statement.replace('2025-01-01', '2026-01-01'));
+    assert.equal(sql(`SELECT revision||':'||accepted_at::date FROM muse_auth.registration_consents WHERE user_id='${a}'`),
+      'muse-local-terms-v1:2025-01-01');
+    sql(statement.replace('muse-local-terms-v1', 'old-terms'), false, /registration consent required/);
+    sql(statement.replace('muse_auth_provisioner', 'muse_auth_runtime'), false, /permission denied/);
+    sql('SET ROLE muse_auth_provisioner; SELECT * FROM muse_auth.registration_consents', false, /permission denied/);
+    const newSubject = '44444444-4444-4444-8444-444444444444';
+    sql(`ALTER TABLE muse_auth.registration_consents ADD CONSTRAINT reject_fixture_consent CHECK (accepted_at > '2025-06-01') NOT VALID;`);
+    try {
+      sql(statement.replace(subjectA, newSubject), false, /reject_fixture_consent/);
+      assert.equal(sql(`SELECT count(*) FROM muse_auth.provider_identities WHERE subject='${newSubject}'`), '0');
+    } finally {
+      sql('ALTER TABLE muse_auth.registration_consents DROP CONSTRAINT reject_fixture_consent');
+    }
+  });
   sql(`DELETE FROM muse_auth.users WHERE id IN ('${a}','${b}')`);
+  assert.equal(sql(`SELECT count(*) FROM muse_auth.registration_consents WHERE user_id IN ('${a}','${b}')`), '0');
   assert.equal(sql(`SELECT count(*) FROM muse_auth.preferences WHERE user_id IN ('${a}','${b}')`), '0');
 });

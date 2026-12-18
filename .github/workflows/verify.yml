@@ -39,6 +39,7 @@ jobs:
         env:
           MUSE_AUTH_DATABASE_URL: postgresql://agent:local-ci-fixture-only@127.0.0.1:5432/muse_auth_ci
       - run: npm run verify
+      - run: npm run test:auth:ui
       - run: npm run test:gallery
       - run: npm run test:navigation
       - run: npm run test:directory

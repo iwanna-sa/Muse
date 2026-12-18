@@ -18,9 +18,8 @@ import {
   type Route,
   type Sheet,
 } from '@muse/design';
-import { Action } from './Screens';
 import { useSession } from './Session';
-import { Label, styles, useDisplay } from './Components';
+import { Action, Label, styles, useDisplay } from './Components';
 import { Artwork } from './Artwork';
 
 type Props = { go: (url: string) => void; width: number };

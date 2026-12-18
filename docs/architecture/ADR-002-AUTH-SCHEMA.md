@@ -1,6 +1,6 @@
 # ADR-002 · Local auth schema
 
-CP4.1 only. The [owner decision](https://github.com/iwanna-sa/Muse/pull/6#issuecomment-7797156373) approves Supabase Auth with PostgreSQL, starting locally. No hosted project, staging secrets, provider network access or deployment is authorized or configured. This narrows the Supabase Auth choice from CP2.5 ADR-001 to the schema work needed now.
+Historical schema decision for CP4.1. [ADR-003](ADR-003-LOCAL-EMAIL-FLOWS.md) records the first verified caller and registration consent added by CP4.2. The [owner decision](https://github.com/iwanna-sa/Muse/pull/6#issuecomment-7797156373) approves Supabase Auth with PostgreSQL, starting locally. No hosted project, staging secrets, provider network access or deployment is authorized or configured. This narrows the Supabase Auth choice from CP2.5 ADR-001 to the schema work needed now.
 
 ## Identity and data
 

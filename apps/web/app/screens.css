@@ -306,3 +306,32 @@
     text-align: center;
   }
 }
+
+.account-form {
+  display: grid;
+  gap: 12px;
+}
+.account-form .sample-field {
+  min-height: 54px;
+}
+.account-form .sample-field input {
+  color: var(--text);
+  min-height: 28px;
+}
+.account-form .account-password {
+  padding-inline-end: 86px;
+}
+.account-form .sample-field button {
+  top: 4px;
+}
+.account-form #account-error {
+  color: var(--error);
+}
+.account-form details {
+  text-align: start;
+}
+.account-form summary {
+  cursor: pointer;
+  align-content: center;
+  min-height: 44px;
+}

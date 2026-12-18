@@ -1,11 +1,18 @@
 # Muse changelog
 
-## Unreleased · CP4.1
+## Unreleased · CP4.2
+
+- Added opt-in loopback email registration, confirmation, password sign-in and recovery for fictional accounts.
+- Added bilingual web and native forms, local terms, validation, pending and error feedback, and safe continuation to guest browsing.
+- Connected verified Supabase subjects to CP4.1 provisioning and durable, versioned consent. Account sessions and OAuth remain gated.
+- Preserved offline sample credentials in the default demo and the screen directory.
+
+## CP4.1
 
 - Added transactional local PostgreSQL auth migrations, unique Supabase subject mapping and private account/profile/preferences defaults.
 - Restricted provisioning and permission predicates to separate server database roles; demo roles cannot grant server privileges.
 - Added fail-closed server configuration, PostgreSQL-backed CI tests and the local run guide. Hosted staging remains disabled.
-- Recorded owner approval of Phase 3, native QA deferral until before Alpha and the local provider decision. Login/session work has not started.
+- Recorded owner approval of Phase 3, native QA deferral until before Alpha and the local provider decision. PR #7 merged the schema and configuration.
 
 ## CP3.6
 
