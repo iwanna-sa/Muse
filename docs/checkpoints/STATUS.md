@@ -1,4 +1,4 @@
-# Muse · Phase 4 · CP4.2
+# Muse · Phase 4 · CP4.3
 
 [CP3.1](CP_03_01.md), [CP3.2](CP_03_02.md), [CP3.3](CP_03_03.md), [CP3.4](CP_03_04.md) and [CP3.5](CP_03_05.md) merged in PRs #1–#5.
 
@@ -6,4 +6,6 @@
 
 [CP4.1](CP_04_01.md) merged in [PR #7](https://github.com/iwanna-sa/Muse/pull/7).
 
-[CP4.2](CP_04_02.md) delivers opt-in local email flows for review. Independent review and owner acceptance are required before CP4.3 session lifecycle work. Native packaging and device QA remain deferred until before Alpha. Hosted auth, staging and deployment remain unavailable.
+[CP4.2](CP_04_02.md) merged in [PR #8](https://github.com/iwanna-sa/Muse/pull/8).
+
+[CP4.3](CP_04_03.md) delivers the local session lifecycle for review. Native packaging and device QA remain deferred until before Alpha. CP4.4 requires owner approval. Hosted auth, staging and deployment remain gated.

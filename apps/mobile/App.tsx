@@ -9,6 +9,7 @@ import { NotoSansThai_700Bold as th700 } from '@expo-google-fonts/noto-sans-thai
 import { Stack, router } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { Session, useSession } from './ui/Session';
+import { LocalSession } from './ui/LocalSession';
 import { product } from '@muse/contracts';
 import {
   buttonStates,
@@ -79,7 +80,9 @@ export default function App() {
     <SafeAreaProvider>
       <Display.Provider value={{ isDark, locale: prefs.locale, fonts }}>
         <Session prefs={prefs} select={select}>
-          <Stack screenOptions={{ headerShown: false, gestureEnabled: true }} />
+          <LocalSession>
+            <Stack screenOptions={{ headerShown: false, gestureEnabled: true }} />
+          </LocalSession>
         </Session>
       </Display.Provider>
     </SafeAreaProvider>

@@ -19,7 +19,7 @@ const en = {
   recovery_requested:
     'If the account can be recovered, a code will appear in the local test inbox.',
   confirmed: 'Email confirmed. Log in with your password.',
-  signed_in: 'Local sign-in verified. Continue browsing as a guest.',
+  signed_in: 'Local sign-in verified.',
   password_reset: 'Password updated. Log in with your new password.',
   invalid_input: 'Check the form and try again.',
   invalid_credentials:
@@ -56,7 +56,7 @@ const th: typeof en = {
   confirmation_required: 'หากบัญชีอยู่ระหว่างรอยืนยัน ให้กรอกรหัสจากกล่องจดหมายทดสอบในเครื่อง',
   recovery_requested: 'หากกู้บัญชีได้ ระบบจะส่งรหัสไปยังกล่องจดหมายทดสอบในเครื่อง',
   confirmed: 'ยืนยันอีเมลแล้ว เข้าสู่ระบบด้วยรหัสผ่านของคุณ',
-  signed_in: 'ตรวจสอบการเข้าสู่ระบบในเครื่องแล้ว เข้าชมต่อในฐานะผู้เยี่ยมชมได้',
+  signed_in: 'เข้าสู่ระบบบัญชีทดสอบในเครื่องแล้ว',
   password_reset: 'ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบด้วยรหัสผ่านใหม่ของคุณ',
   invalid_input: 'ตรวจสอบข้อมูลในแบบฟอร์มแล้วลองอีกครั้ง',
   invalid_credentials: 'เข้าสู่ระบบไม่สำเร็จ ตรวจสอบข้อมูลและยืนยันอีเมลก่อนลองอีกครั้ง',
@@ -73,3 +73,34 @@ const th: typeof en = {
   loginPassword: 'กรอกรหัสผ่านทดสอบของคุณ',
 };
 export const localAccountText = { en, th };
+
+export const sessionText = {
+  en: {
+    account: 'Local account',
+    authenticated: 'Signed in to your local account',
+    proceed: 'Continue',
+    logout: 'Log out',
+    expired: 'Your session ended. Sign in again to continue.',
+    unconfirmed: 'Signed out on this device. Supabase revocation could not be confirmed.',
+    retry: 'Check session again',
+    privatePreview: 'This screen is available in the design directory.',
+    resume: 'Continue save',
+    demoSave: 'Collection picker preview',
+    previewOnly: 'Preview collections for this reference. Bookmark changes are unavailable in local account testing.',
+    close: 'Close',
+  },
+  th: {
+    account: 'บัญชีในเครื่อง',
+    authenticated: 'เข้าสู่ระบบบัญชีในเครื่องแล้ว',
+    proceed: 'ดำเนินการต่อ',
+    logout: 'ออกจากระบบ',
+    expired: 'เซสชันสิ้นสุดแล้ว เข้าสู่ระบบอีกครั้งเพื่อดำเนินการต่อ',
+    unconfirmed: 'ออกจากระบบบนอุปกรณ์นี้แล้ว แต่ยังยืนยันการเพิกถอนเซสชันที่ Supabase ไม่ได้',
+    retry: 'ตรวจสอบเซสชันอีกครั้ง',
+    privatePreview: 'ดูหน้าจอนี้ได้ในไดเรกทอรีดีไซน์',
+    resume: 'ดำเนินการบันทึกต่อ',
+    demoSave: 'ตัวอย่างตัวเลือกคอลเลกชัน',
+    previewOnly: 'ดูตัวอย่างคอลเลกชันสำหรับไอเดียนี้ การบันทึกยังไม่พร้อมในการทดสอบบัญชีในเครื่อง',
+    close: 'ปิด',
+  },
+} as const;

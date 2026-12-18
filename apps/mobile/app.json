@@ -3,7 +3,7 @@
     "name": "Muse",
     "slug": "muse",
     "scheme": "muse",
-    "plugins": ["expo-router"],
+    "plugins": ["expo-router", "expo-secure-store"],
     "userInterfaceStyle": "automatic",
     "version": "0.1.0",
     "platforms": ["ios", "android"]

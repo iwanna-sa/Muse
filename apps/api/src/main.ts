@@ -4,6 +4,7 @@ import {
   Body,
   Param,
   Post,
+  Delete,
   Req,
   Res,
   Controller,
@@ -18,15 +19,27 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  authActions, health, foundationStatus, readConfig, type AuthAction, type FoundationStatus,
+  authActions, validSessionToken, health, foundationStatus, readConfig, type AuthAction, type FoundationStatus, type SessionResult,
 } from '@muse/contracts';
 import { parsePort } from './port.js';
-import { createAuthFlow, readAuthFlowConfig } from './auth-flow.js';
-import { registrationProvisioner } from './auth-storage.js';
+import { createAuthFlow, providerSessions, readAuthFlowConfig } from './auth-flow.js';
+import { localAuthStorage } from './auth-storage.js';
+import { createSessionStore } from './auth-session.js';
 
 const auth = readAuthFlowConfig(process.env);
-const flow = createAuthFlow(auth, auth.mode === 'local-email' ? registrationProvisioner(auth.databaseUrl)
-  : async () => { throw new Error('Local auth unavailable'); });
+const storage = auth.mode === 'local-email' ? localAuthStorage(auth.databaseUrl) : undefined;
+const provider = auth.mode === 'local-email' ? providerSessions(auth) : undefined;
+const sessions = auth.mode === 'local-email' && provider && storage
+  ? createSessionStore({
+    ...provider,
+    ttlSeconds: auth.sessionSeconds,
+    check: async (current) => (await provider.check(current)) &&
+      storage.active(current.subject, current.accountId),
+  })
+  : undefined;
+if (sessions) setInterval(sessions.prune, 60000).unref();
+const flow = createAuthFlow(auth, storage?.provision ??
+  (async () => { throw new Error('Local auth unavailable'); }), fetch, sessions);
 
 const port = parsePort(process.env.PORT);
 const origin = `http://127.0.0.1:${port}`;
@@ -61,8 +74,60 @@ class FoundationController {
   }
 }
 
+function reply(response: ServerResponse, status: number, value: unknown) {
+  response.statusCode = status;
+  response.setHeader('Content-Type', 'application/json');
+  response.end(JSON.stringify(value));
+}
+function authRequest(request: IncomingMessage, json: boolean) {
+  return request.headers.host === `127.0.0.1:${port}` &&
+    request.headers.origin === undefined &&
+    request.headers.cookie === undefined &&
+    request.headers['sec-fetch-site'] === undefined &&
+    !request.url?.includes('?') &&
+    (!json || request.headers['content-type']?.split(';')[0]?.trim().toLowerCase() === 'application/json');
+}
+function bearer(request: IncomingMessage) {
+  const value = request.headers.authorization?.split(' ');
+  return value?.length === 2 && value[0] === 'Bearer' && validSessionToken(value[1]) ? value[1] : undefined;
+}
+function sessionReply(response: ServerResponse, result: SessionResult) {
+  return reply(response, 'error' in result ? (result.error === 'session_expired' ? 401 : 503) : 200, result);
+}
+
 @Controller('v1/auth')
 class LocalAuthController {
+  @Get('session')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async read(@Req() request: IncomingMessage, @Res() response: ServerResponse) {
+    if (!sessions) return reply(response, 404, { error: 'unavailable' });
+    if (!authRequest(request, false)) return reply(response, 400, { error: 'invalid_input' });
+    const token = bearer(request);
+    return sessionReply(response, token ? await sessions.read(token) : { error: 'session_expired' });
+  }
+
+  @Delete('session')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async logout(@Req() request: IncomingMessage, @Res() response: ServerResponse) {
+    if (!sessions) return reply(response, 404, { error: 'unavailable' });
+    if (!authRequest(request, false)) return reply(response, 400, { error: 'invalid_input' });
+    const token = bearer(request);
+    return sessionReply(response, token ? await sessions.logout(token) : { error: 'session_expired' });
+  }
+
+  @Post('refresh')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async refresh(@Body() body: unknown, @Req() request: IncomingMessage, @Res() response: ServerResponse) {
+    if (!sessions) return reply(response, 404, { error: 'unavailable' });
+    if (!authRequest(request, true) || !body || typeof body !== 'object' ||
+        Array.isArray(body) || Object.keys(body).length) return reply(response, 400, { error: 'invalid_input' });
+    const token = bearer(request);
+    return sessionReply(response, token ? await sessions.refresh(token) : { error: 'session_expired' });
+  }
+
   @Post(':action')
   @Header('Cache-Control', 'no-store')
   @Header('X-Content-Type-Options', 'nosniff')
@@ -72,21 +137,17 @@ class LocalAuthController {
     @Req() request: IncomingMessage,
     @Res() response: ServerResponse,
   ) {
-    function reply(status: number, value: unknown) {
-      response.statusCode = status;
-      response.setHeader('Content-Type', 'application/json');
-      response.end(JSON.stringify(value));
-    }
-    if (auth.mode !== 'local-email' || !authActions.includes(action as AuthAction)) {
-      return reply(404, { error: 'unavailable' });
-    }
-    if (request.headers.host !== `127.0.0.1:${port}` ||
-        request.headers.origin !== undefined || request.url?.includes('?') ||
-        request.headers['content-type']?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
-      return reply(400, { error: 'invalid_input' });
-    }
+    if (!sessions || !authActions.includes(action as AuthAction))
+      return reply(response, 404, { error: 'unavailable' });
+    const previous = action === 'login' ? bearer(request) : undefined;
+    if (!authRequest(request, true) || (request.headers.authorization !== undefined && !previous))
+      return reply(response, 400, { error: 'invalid_input' });
     const { http, body: result } = await flow(action as AuthAction, body);
-    return reply(http, result);
+    if (previous && 'status' in result && result.status === 'signed_in') {
+      // Replace the old Muse handle immediately. Provider cleanup has its own scoped outcome.
+      void sessions.logout(previous);
+    }
+    return reply(response, http, result);
   }
 }
 

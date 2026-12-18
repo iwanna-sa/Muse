@@ -31,16 +31,27 @@ export async function checkAuthUi(url, localAccounts) {
 
     if (localAccounts) {
       const calls = [];
+      let signedIn = false;
       let release;
       const response = new Promise((resolve) => {
         release = resolve;
       });
       await page.route('**/api/auth/*', async (route) => {
         const action = new URL(route.request().url()).pathname.split('/').at(-1);
+        if (action === 'session') {
+          if (route.request().method() === 'DELETE') {
+            signedIn = false;
+            return route.fulfill({ json: { status: 'signed_out', providerRevoked: true } });
+          }
+          return route.fulfill({ json: signedIn
+            ? { status: 'authenticated', accountId: 'fixed-ui-fixture', expiresAt: Date.now() + 60000, csrfToken: 'b'.repeat(43) }
+            : { status: 'guest' } });
+        }
         calls.push([action, route.request().postDataJSON()]);
         if (action === 'login') {
           await response;
-          await route.fulfill({ status: 200, json: { status: 'signed_in', returnTo: '/explore' } });
+          signedIn = true;
+          await route.fulfill({ status: 200, json: { status: 'signed_in', returnTo: route.request().postDataJSON().returnTo } });
         } else {
           await route.fulfill({ status: 400, json: { error: 'invalid_code' } });
         }
@@ -85,7 +96,7 @@ export async function checkAuthUi(url, localAccounts) {
       assert.equal(await button('Please wait…').isDisabled(), true);
       release();
       await page.getByText(/Local sign-in verified/).waitFor();
-      await button('Browse as guest').click();
+      await button('Continue').click();
       await page.waitForURL('**/explore');
       assert.equal(calls.length, 2);
       assert.equal(calls[1][1].returnTo, '/explore');
@@ -93,6 +104,19 @@ export async function checkAuthUi(url, localAccounts) {
         'muse.locale',
       ]);
       assert.equal((await page.context().cookies()).length, 0);
+      await button('Log out').click();
+      await page.locator('[data-save=juniper]').click();
+      await page.waitForURL('**/auth/sign-in?returnTo=%2Fideas%2Fjuniper');
+      await input('email').fill('account@example.test');
+      await input('password').fill('Synthetic fixture 42');
+      await page.locator('[data-auth]').click();
+      await button('Continue').click();
+      await page.waitForURL('**/ideas/juniper');
+      await page.locator('[data-resume-save=juniper]').getByRole('button', { name: 'Continue save' }).click();
+      assert.equal(await page.getByRole('button', { name: 'Quiet interfaces' }).isDisabled(), true);
+      assert.equal(await page.locator('[data-step=saved]').count(), 0);
+      await button('Close').click();
+      assert.equal(await page.locator('[data-resume-save]').count(), 0);
     }
     assert.deepEqual(failures, []);
     console.log(

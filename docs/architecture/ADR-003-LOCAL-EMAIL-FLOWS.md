@@ -1,5 +1,7 @@
 # ADR-003 · Local email account flows
 
+Historical flow decision for CP4.2. [ADR-004](ADR-004-LOCAL-SESSIONS.md) describes the session contract added in CP4.3.
+
 CP4.2 implements the email portion of S01–S04 and the confirmation split in CP2.5 contract gap A1. The default product and the design directory stay on fictional offline previews. In opt-in local account mode, verified sign-in ends at an explicit public-browsing continuation. S05 and private account access await CP4.3 sessions. A2 remains open. A3 passwordless and social-provider sign-in are visibly unavailable. The existing demo onboarding remains available for design review.
 
 ## API contract

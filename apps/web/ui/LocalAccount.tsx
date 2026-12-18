@@ -1,7 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import {
   authReturnTo,
-  createLocalAuthClient,
   localAuthFields,
   type AuthAction,
   type AuthError,
@@ -9,9 +8,9 @@ import {
   type LocalAuthField,
   type LocalAuthForm,
 } from '@muse/contracts';
-import { authText, localAccountText, type Locale } from '@muse/design';
+import { authText, localAccountText, sessionText, type Locale } from '@muse/design';
 
-const submit = createLocalAuthClient('/api/auth');
+import { submitWebAuth } from './WebSession';
 const empty: LocalAuthForm = { email: '', name: '', password: '', code: '', agreed: false };
 
 export function LocalAccount({
@@ -20,12 +19,14 @@ export function LocalAccount({
   go,
   back,
   returnTo,
+  onSessionChange,
 }: {
   initial: 'login' | 'register' | 'recovery';
   locale: Locale;
   go: (path: string, replace?: boolean) => void;
   back: () => void;
   returnTo?: string;
+  onSessionChange: () => void;
 }) {
   const t = authText(locale);
   const copy = localAccountText[locale];
@@ -82,7 +83,7 @@ export function LocalAccount({
     setBusy(true);
     setInvalid(undefined);
     setError(undefined);
-    const result = await submit(action, valid.fields);
+    const result = await submitWebAuth(action, valid.fields);
     setShow(false);
     setForm((current) => ({ ...current, password: '', code: '' }));
     locked.current = false;
@@ -93,6 +94,7 @@ export function LocalAccount({
     }
     if (result.status === 'confirmation_required') move('confirm');
     if (result.status === 'recovery_requested') move('reset');
+    if (result.status === 'signed_in' || result.status === 'password_reset') onSessionChange();
     setNotice(result);
   }
   function field(
@@ -162,7 +164,7 @@ export function LocalAccount({
             notice.status === 'signed_in' ? go(authReturnTo(notice.returnTo), true) : signIn()
           }
         >
-          {notice.status === 'signed_in' ? t.guest : t.login}
+          {notice.status === 'signed_in' ? sessionText[locale].proceed : t.login}
         </button>
       ) : (
         <form
