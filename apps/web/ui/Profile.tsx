@@ -81,6 +81,7 @@ export function Profile({ locale, mode, accountId, go, apply }: {
             </select></label>
             <label className="profile-check"><input type="checkbox" checked={draft.alerts} onChange={(e) => edit('alerts', e.target.checked)} /> {t.alerts}</label>
             <p>{t.alertsHint}</p>
+            <p>{t.lifecycle}</p>
           </>}
           <div className="pills">
             <button type="submit" className="cta">{busy ? t.saving : mode === 'interests' ? t.continue : t.save}</button>
