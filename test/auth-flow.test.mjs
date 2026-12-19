@@ -258,3 +258,35 @@ test('provider auto-confirmation fails closed before attempting signup or passwo
   ]);
   assert.deepEqual(f.provisioned, []);
 });
+
+test('local recovery quota is shared across addresses and rejects before provider work', async () => {
+  let calls = 0;
+  const flow = createAuthFlow(readAuthFlowConfig(env), async () => {}, async () => {
+    calls++;
+    return Response.json({});
+  });
+  for (let i = 0; i < 12; i++)
+    assert.equal((await flow('recovery', { email: `sample${i}@example.test` })).http, 202);
+  assert.deepEqual(await flow('recovery', { email }), { http: 429, body: { error: 'try_later' } });
+  assert.equal(calls, 12);
+});
+
+test('registration gives the same public result for existing addresses and provider email cooldown', async () => {
+  for (const [status, code] of [[422, 'email_exists'], [429, 'over_email_send_rate_limit']]) {
+    const send = async url => url.endsWith('/settings')
+      ? Response.json({ mailer_autoconfirm: false })
+      : Response.json({ code }, { status });
+    const flow = createAuthFlow(readAuthFlowConfig(env), async () => {}, send);
+    assert.deepEqual(await flow('register', { email, name: 'Muse Fixture', password, consent }),
+      { http: 202, body: accepted });
+  }
+});
+
+test('provider login cooldown and unknown account share the same public login error', async () => {
+  for (const status of [400, 429]) {
+    const send = async url => url.endsWith('/settings')
+      ? Response.json({ mailer_autoconfirm: false }) : Response.json({}, { status });
+    const flow = createAuthFlow(readAuthFlowConfig(env), async () => {}, send);
+    assert.deepEqual(await flow('login', { email, password }), { http: 401, body: { error: 'invalid_credentials' } });
+  }
+});

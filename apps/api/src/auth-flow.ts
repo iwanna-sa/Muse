@@ -11,6 +11,7 @@ import {
   type AuthResult,
   type Transport,
 } from '@muse/contracts';
+import { createAuthQuota } from './auth-quota.ts';
 import { readAuthSchemaConfig } from './auth-config.ts';
 import { maxSessionSeconds, type ProviderSession } from './auth-session.ts';
 
@@ -229,6 +230,7 @@ export function createAuthFlow(
   lifecycle?: Lifecycle,
 ): (action: AuthAction, body: unknown) => Promise<Reply> {
   if (config.mode === 'disabled') return async () => fail(503, 'unavailable');
+  const allowRequest = createAuthQuota();
   const { issuer, consentKey } = config;
   const provider = createProvider(config, send);
 
@@ -267,6 +269,7 @@ export function createAuthFlow(
   return async (action, body) => {
     const data = input(action, body);
     if (!data) return fail(400, 'invalid_input');
+    if (!allowRequest(action)) return fail(429, 'try_later');
     const { email, name, password, code, returnTo } = data;
     try {
       if (action !== 'recovery' && !(await confirmationRequired())) return fail(503, 'unavailable');
@@ -314,10 +317,9 @@ export function createAuthFlow(
       if (action === 'recovery') return { http: 202, body: { status: 'recovery_requested' } };
       if (
         action === 'register' &&
-        ['user_already_exists', 'email_exists'].includes(String(error.code))
+        (error.status === 429 || ['user_already_exists', 'email_exists'].includes(String(error.code)))
       )
         return { http: 202, body: { status: 'confirmation_required' } };
-      if (error.status === 429) return fail(429, 'try_later');
       if (action === 'login') return fail(401, 'invalid_credentials');
       if (action === 'confirm' || action === 'reset') return fail(400, 'invalid_code');
       return fail(400, 'invalid_input');

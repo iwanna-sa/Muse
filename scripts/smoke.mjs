@@ -123,6 +123,10 @@ if (process.argv.includes('--auth-ui')) {
       { MUSE_AUTH_FLOWS: 'local-email', MUSE_API_ORIGIN: origin });
   });
 }
+if (process.argv.includes('--privacy') || process.argv.includes('--auth-ui')) {
+  const { checkPrivacy } = await import('./privacy-qa.mjs');
+  await checkPrivacy(probe, require.resolve('next/dist/bin/next'));
+}
 const mobile = 'apps/mobile/dist';
 const metadata = JSON.parse(readFileSync(`${mobile}/metadata.json`, 'utf8'));
 for (const platform of ['android', 'ios']) {

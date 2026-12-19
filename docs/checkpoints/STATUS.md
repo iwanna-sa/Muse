@@ -1,4 +1,4 @@
-# Muse · Phase 4 · CP4.4
+# Muse · Phase 4 · CP4.5
 
 [CP3.1](CP_03_01.md), [CP3.2](CP_03_02.md), [CP3.3](CP_03_03.md), [CP3.4](CP_03_04.md) and [CP3.5](CP_03_05.md) merged in PRs #1–#5.
 
@@ -10,4 +10,6 @@
 
 [CP4.3](CP_04_03.md) merged in [PR #9](https://github.com/iwanna-sa/Muse/pull/9). The owner confirmed the app launches in Expo Go on an iPhone and authorized CP4.4.
 
-[CP4.4](CP_04_04.md) implements authenticated local profile, interests and preference editing for review. Native packaging and full device QA remain deferred until before Alpha. CP4.5, hosted auth, staging and deployment remain gated.
+[CP4.4](CP_04_04.md) merged in [PR #10](https://github.com/iwanna-sa/Muse/pull/10).
+
+[CP4.5 privacy and auth QA](PHASE_04_REVIEW.md) is in review. Physical-device and live-provider acceptance evidence is pending.
