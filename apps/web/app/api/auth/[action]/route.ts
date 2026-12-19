@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { authActions, authReturnTo, isLocalAccountMode, readConfig, validSessionToken, type AuthAction } from '@muse/contracts';
+import { authActions, authReturnTo, isLocalAccountMode, readConfig, validSessionToken, parseProfileResult, type AuthAction } from '@muse/contracts';
 import type { NextRequest } from 'next/server';
 
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
@@ -39,8 +39,8 @@ async function dispatch(request: NextRequest, context: Context) {
   const { method } = request;
   if (!isLocalAccountMode(process.env) ||
       !(method === 'POST'
-        ? action === 'refresh' || authActions.includes(action as AuthAction)
-        : action === 'session')) return reject(404, 'unavailable');
+        ? action === 'refresh' || action === 'profile' || authActions.includes(action as AuthAction)
+        : action === 'session' || (method === 'GET' && action === 'profile'))) return reject(404, 'unavailable');
 
   const host = request.headers.get('host') ?? '';
   const origin = request.headers.get('origin');
@@ -69,7 +69,7 @@ async function dispatch(request: NextRequest, context: Context) {
       ? { status: 'signed_out', providerRevoked: false }
       : { status: 'guest' }, { headers });
   }
-  if (action === 'refresh' && !token)
+  if ((action === 'refresh' || action === 'profile') && !token)
     return Response.json({ error: 'session_expired' }, { status: 401, headers });
 
   let body: string | undefined;
@@ -87,7 +87,8 @@ async function dispatch(request: NextRequest, context: Context) {
       method,
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token && ['session', 'refresh', 'login'].includes(action) ? { Authorization: `Bearer ${token}` } : {}),
+        ...(action === 'profile' && request.headers.has('x-muse-account') ? { 'X-Muse-Account': request.headers.get('x-muse-account') as string } : {}),
+        ...(token && ['session', 'refresh', 'login', 'profile'].includes(action) ? { Authorization: `Bearer ${token}` } : {}),
       },
       body,
       credentials: 'omit',
@@ -109,6 +110,11 @@ async function dispatch(request: NextRequest, context: Context) {
       responseHeaders.set('Set-Cookie', cookie('', 0));
       return Response.json({ status: 'signed_out', providerRevoked: result.providerRevoked === true },
         { headers: responseHeaders });
+    }
+    if (action === 'profile') {
+      const profile = parseProfileResult(result);
+      if (upstream.ok !== ('status' in profile)) return reject(503, 'unavailable');
+      return Response.json(profile, { status: upstream.status, headers });
     }
     if (method === 'GET' || action === 'refresh') {
       const proof = method === 'GET' && csrfToken ? { csrfToken } : {};

@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import { parseProfileResult, type AccountProfile } from '@muse/contracts';
+import type { ProfileIdentity } from './profile.js';
 
 export function localAuthStorage(databaseUrl: string) {
   const url = new URL(databaseUrl);
@@ -33,7 +35,23 @@ export function localAuthStorage(databaseUrl: string) {
       process.stdin.end(sql);
     });
   }
+  async function profile(identity: ProfileIdentity, data?: AccountProfile) {
+    const command = data
+      ? "\\getenv data MUSE_DB_PROFILE\nSELECT muse_auth.update_account_profile(:'subject'::uuid, :'account'::uuid, :'data'::jsonb);"
+      : "SELECT muse_auth.read_account_profile(:'subject'::uuid, :'account'::uuid);";
+    const result = await run(
+      `\\getenv subject MUSE_DB_SUBJECT
+\\getenv account MUSE_DB_ACCOUNT
+${command}
+`,
+      { MUSE_DB_SUBJECT: identity.subject, MUSE_DB_ACCOUNT: identity.accountId,
+        ...(data ? { MUSE_DB_PROFILE: JSON.stringify(data) } : {}) },
+    );
+    return parseProfileResult(JSON.parse(result));
+  }
   return {
+    readProfile: (identity: ProfileIdentity) => profile(identity),
+    updateProfile: (identity: ProfileIdentity, data: AccountProfile) => profile(identity, data),
     async provision(subject: string, consent: { revision: string; acceptedAt: string }) {
       const accountId = await run(
         `\\getenv subject MUSE_DB_SUBJECT

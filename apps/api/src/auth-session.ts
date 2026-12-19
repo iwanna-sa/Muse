@@ -81,6 +81,15 @@ export function createSessionStore({ ttlSeconds, now = Date.now, check, refresh,
     prune,
     read: (token: string) => inspect(token, false),
     refresh: (token: string) => inspect(token, true),
+    async authorize(token: string) {
+      const result = await inspect(token, true);
+      if ('error' in result) return result;
+      if (result.status !== 'authenticated') return unavailable;
+      const entry = entries.get(key(token));
+      if (!entry || entry.deadline <= now()) return expired;
+      if (entry.credentials.expiresAt <= now()) return unavailable;
+      return { subject: entry.credentials.subject, accountId: entry.credentials.accountId };
+    },
     clearSubject(subject: string) {
       for (const [digest, entry] of entries) {
         if (entry.credentials.subject === subject) entries.delete(digest);

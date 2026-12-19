@@ -397,3 +397,33 @@ html:lang(th) .shell[lang="en"] {
     flex-shrink: 0;
   }
 }
+
+.shell .account-profile {
+  max-width: 680px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-inline: auto;
+}
+.account-profile fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.account-profile label { display: grid; gap: 6px; min-width: 0; }
+.account-profile input:not([type=checkbox]), .account-profile select, .account-profile textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--controlBorder);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+}
+.account-profile textarea { resize: vertical; }
+.account-profile .profile-check { display: flex; align-items: center; min-height: 44px; }
+.account-profile p { overflow-wrap: anywhere; }

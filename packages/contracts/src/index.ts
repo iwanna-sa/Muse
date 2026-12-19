@@ -240,3 +240,5 @@ export function localAuthFields(
     case 'reset': return { fields: { email, code: values.code, password: values.password } };
   }
 }
+
+export * from './profile.ts';

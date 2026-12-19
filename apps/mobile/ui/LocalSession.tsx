@@ -1,4 +1,4 @@
-import { createLocalAuthClient, readConfig, validSessionToken, type AuthAction, type AuthFields, type AuthResult, type SessionResult, type Transport } from '@muse/contracts';
+import { createLocalAuthClient, createProfileClient, readConfig, validSessionToken, type AccountProfile, type ProfileResult, type AuthAction, type AuthFields, type AuthResult, type SessionResult, type Transport } from '@muse/contracts';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
@@ -55,6 +55,7 @@ type Local = {
   reload: () => Promise<void>;
   logout: () => Promise<void>;
   submit: (action: AuthAction, fields: AuthFields) => Promise<AuthResult>;
+  profile: (accountId: string, update?: AccountProfile) => Promise<ProfileResult>;
   intent?: Intent;
   remember: (path?: string) => void;
 };
@@ -155,10 +156,30 @@ export function LocalSession({ children }: { children: ReactNode }) {
       }
     });
   }
+  const profile = useCallback((accountId: string, update?: AccountProfile) => {
+    if (!endpoint) return Promise.resolve(unavailable);
+    return enqueue(async () => {
+      try {
+        const token = await SecureStore.getItemAsync(key, storage);
+        if (!validSessionToken(token)) return { error: 'session_expired' } as const;
+        const send: Transport = (url, init) => fetch(url, {
+          ...init,
+          headers: { ...init?.headers, Authorization: `Bearer ${token}` },
+        });
+        const result = await createProfileClient(endpoint, accountId, send)(update);
+        if ('error' in result && result.error === 'session_expired') {
+          await SecureStore.deleteItemAsync(key, storage);
+          setHasHandle(false);
+          setSession({ error: 'session_expired' });
+        }
+        return result;
+      } catch { return unavailable; }
+    });
+  }, [enqueue]);
   const remember = useCallback((path?: string) => {
     setIntent(path ? { path, deadline: Date.now() + 10 * 60 * 1000 } : undefined);
   }, []);
-  return <Context.Provider value={{ enabled: Boolean(endpoint), session, hasHandle, pending, reload, logout, submit, intent, remember }}>
+  return <Context.Provider value={{ enabled: Boolean(endpoint), session, hasHandle, pending, reload, logout, submit, profile, intent, remember }}>
     {children}
   </Context.Provider>;
 }

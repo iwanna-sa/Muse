@@ -1,6 +1,6 @@
 # Muse
 
-Phase 4 · CP4.2 · Local email accounts
+Phase 4 · CP4.4 · Local account profiles and interests
 
 The web and mobile apps default to a navigation demo with local sample designs. A separate opt-in mode exercises fictional email accounts against a local Auth instance and test inbox.
 
@@ -164,3 +164,9 @@ Leave `MUSE_AUTH_MODE` unset for the mock app; it defaults to `disabled`. When f
 For Expo local accounts, set the same two frontend variables before starting the development packager. The simulator must have loopback access to the API. An iOS simulator can use the host's loopback and an Android emulator can use `adb reverse tcp:3001 tcp:3001` with a loopback-capable development environment. Device networking and signed app installs await the approved native QA checkpoint. The Expo config contains only the loopback origin. Keep the API and Auth credentials out of frontend environments. The local native session handle lives in Expo SecureStore. A new native build is required when adding the SecureStore module to a custom development client.
 
 Leave `MUSE_AUTH_FLOWS` unset for the offline demo. Directory previews also stay offline with sample credentials when local accounts are enabled. Google, Apple and passwordless sign-in are marked unavailable in local account mode. See the [email flow decision](docs/architecture/ADR-003-LOCAL-EMAIL-FLOWS.md) and [session contract](docs/architecture/ADR-004-LOCAL-SESSIONS.md). The browser cookie keeps its Secure flag on loopback. Use `127.0.0.1` with a browser that supports Secure loopback cookies. The API supports one local process and expires sessions on restart or after eight hours. Set `MUSE_AUTH_SESSION_SECONDS` on the API for a shorter local lifecycle test.
+
+## Local account profile and interests
+
+With the opt-in local auth stack running, apply the new numbered migration using the existing dedicated migration owner (`npm run db:migrate:auth`) before starting the API. Sign in with a fictional account to open interest onboarding or choose Profile → Interests. In Profile, save a display name, optional unique handle, bio and visibility. Open Settings to persist language, appearance and notification preferences. Refresh or open a second compatible loopback client to see the saved account data. If another device changes the same profile, reload the saved data before editing again. A public visibility preference does not publish anything yet.
+
+For a physical iPhone, start the offline demo from the repository root using `npm run build -w @muse/contracts` then `npm start -w @muse/mobile -- --clear` and open the QR in Expo Go. The opt-in local account API remains loopback-only; use an appropriately configured simulator or the loopback web client for authenticated profile testing. No hosted auth, media upload, public profile or notifications are enabled. See [CP4.4](docs/checkpoints/CP_04_04.md) and [ADR-005](docs/architecture/ADR-005-LOCAL-PROFILES.md).

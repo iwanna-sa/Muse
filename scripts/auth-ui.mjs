@@ -32,6 +32,9 @@ export async function checkAuthUi(url, localAccounts) {
     if (localAccounts) {
       const calls = [];
       let signedIn = false;
+      let savedProfile = { revision: 0, displayName: '', handle: '', bio: '', visibility: 'private',
+        interests: [], onboardingComplete: false, locale: 'system', theme: 'system', alerts: false };
+      let conflict = false;
       let release;
       const response = new Promise((resolve) => {
         release = resolve;
@@ -46,6 +49,18 @@ export async function checkAuthUi(url, localAccounts) {
           return route.fulfill({ json: signedIn
             ? { status: 'authenticated', accountId: 'fixed-ui-fixture', expiresAt: Date.now() + 60000, csrfToken: 'b'.repeat(43) }
             : { status: 'guest' } });
+        }
+        if (action === 'profile') {
+          assert.equal(route.request().headers()['x-muse-account'], 'fixed-ui-fixture');
+          if (!signedIn) return route.fulfill({ status: 401, json: { error: 'session_expired' } });
+          if (route.request().method() === 'POST') {
+            assert.equal(route.request().headers()['x-csrf-token'], 'b'.repeat(43));
+            if (conflict) return route.fulfill({ status: 409, json: { error: 'conflict' } });
+            const data = route.request().postDataJSON();
+            assert.equal(data.revision, savedProfile.revision);
+            savedProfile = { ...data, revision: data.revision + 1 };
+          }
+          return route.fulfill({ json: { status: 'ok', profile: savedProfile } });
         }
         calls.push([action, route.request().postDataJSON()]);
         if (action === 'login') {
@@ -117,6 +132,52 @@ export async function checkAuthUi(url, localAccounts) {
       assert.equal(await page.locator('[data-step=saved]').count(), 0);
       await button('Close').click();
       assert.equal(await page.locator('[data-resume-save]').count(), 0);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await open('/me');
+      await page.getByLabel('Display name').fill('Nara Studio');
+      await page.getByLabel('Handle').fill('nara_fixture');
+      await page.getByLabel('Bio').fill('Designing UI');
+      await button('Save changes').click();
+      await page.getByText('Changes saved', { exact: true }).waitFor();
+      assert.equal(savedProfile.handle, 'nara_fixture');
+      await open('/me');
+      assert.equal(await page.getByLabel('Display name').inputValue(), 'Nara Studio');
+      for (const width of [390, 768, 1440, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      }
+      await button('Interests').click();
+      await button('Mobile').click();
+      await button('Minimal').click();
+      await button('Continue').click();
+      await page.waitForURL(url);
+      assert.deepEqual(savedProfile.interests, ['mobile','minimal']);
+      assert.equal(savedProfile.onboardingComplete, true);
+      await open('/settings');
+      await page.getByLabel('Appearance').selectOption('dark');
+      await page.getByLabel('Language').selectOption('th');
+      await page.getByLabel('Notification preference').check();
+      await button('Save changes').click();
+      await page.getByText('บันทึกแล้ว', { exact: true }).waitFor();
+      assert.equal(savedProfile.theme, 'dark');
+      assert.equal(savedProfile.locale, 'th');
+      assert.equal(savedProfile.alerts, true);
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+      await open('/me');
+      conflict = true;
+      await page.getByLabel('ชื่อที่แสดง').fill('Other value');
+      await button('บันทึกการเปลี่ยนแปลง').click();
+      await page.getByText(/โปรไฟล์ถูกแก้ไขจากอุปกรณ์อื่น/).waitFor();
+      assert.equal(await button('บันทึกการเปลี่ยนแปลง').isDisabled(), true);
+      conflict = false;
+      await button('โหลดโปรไฟล์ที่บันทึกใหม่').click();
+      assert.equal(await page.getByLabel('ชื่อที่แสดง').inputValue(), 'Nara Studio');
+      await button('ออกจากระบบ').click();
+      await page.locator('[data-guard=member]').waitFor();
+      assert.equal(await page.locator('[data-account-profile]').count(), 0);
+      await open('/directory/S32');
+      assert.equal(await page.locator('[data-account-profile]').count(), 0);
+
     }
     assert.deepEqual(failures, []);
     console.log(

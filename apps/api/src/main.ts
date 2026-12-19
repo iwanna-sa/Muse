@@ -19,12 +19,13 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  authActions, validSessionToken, health, foundationStatus, readConfig, type AuthAction, type FoundationStatus, type SessionResult,
+  authActions, validSessionToken, health, foundationStatus, readConfig, type AuthAction, type FoundationStatus, type SessionResult, type ProfileResult,
 } from '@muse/contracts';
 import { parsePort } from './port.js';
 import { createAuthFlow, providerSessions, readAuthFlowConfig } from './auth-flow.js';
 import { localAuthStorage } from './auth-storage.js';
 import { createSessionStore } from './auth-session.js';
+import { createProfileService } from './profile.js';
 
 const auth = readAuthFlowConfig(process.env);
 const storage = auth.mode === 'local-email' ? localAuthStorage(auth.databaseUrl) : undefined;
@@ -37,6 +38,11 @@ const sessions = auth.mode === 'local-email' && provider && storage
       storage.active(current.subject, current.accountId),
   })
   : undefined;
+const profiles = sessions && storage ? createProfileService({
+  authorize: sessions.authorize,
+  read: storage.readProfile,
+  update: storage.updateProfile,
+}) : undefined;
 if (sessions) setInterval(sessions.prune, 60000).unref();
 const flow = createAuthFlow(auth, storage?.provision ??
   (async () => { throw new Error('Local auth unavailable'); }), fetch, sessions);
@@ -95,8 +101,33 @@ function sessionReply(response: ServerResponse, result: SessionResult) {
   return reply(response, 'error' in result ? (result.error === 'session_expired' ? 401 : 503) : 200, result);
 }
 
+function profileReply(response: ServerResponse, result: ProfileResult) {
+  const status = 'status' in result ? 200 : {
+    invalid_input: 400, session_expired: 401, unavailable: 503, conflict: 409, handle_taken: 409,
+  }[result.error];
+  return reply(response, status, result);
+}
+
 @Controller('v1/auth')
 class LocalAuthController {
+  @Get('profile')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async profile(@Req() request: IncomingMessage, @Res() response: ServerResponse) {
+    if (!profiles) return reply(response, 404, { error: 'unavailable' });
+    if (!authRequest(request, false)) return reply(response, 400, { error: 'invalid_input' });
+    return profileReply(response, await profiles.read(bearer(request), request.headers['x-muse-account']));
+  }
+
+  @Post('profile')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async updateProfile(@Body() body: unknown, @Req() request: IncomingMessage, @Res() response: ServerResponse) {
+    if (!profiles) return reply(response, 404, { error: 'unavailable' });
+    if (!authRequest(request, true)) return reply(response, 400, { error: 'invalid_input' });
+    return profileReply(response, await profiles.update(bearer(request), request.headers['x-muse-account'], body));
+  }
+
   @Get('session')
   @Header('Cache-Control', 'no-store')
   @Header('X-Content-Type-Options', 'nosniff')

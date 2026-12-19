@@ -2,7 +2,7 @@ import { authReturnTo } from '@muse/contracts';
 import Feather from '@expo/vector-icons/Feather';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AppState,
   BackHandler,
@@ -53,6 +53,7 @@ import { useLocalSession } from './LocalSession';
 import { Directory, Auth, Blocks } from './Screens';
 import { ActionSheet, Product } from './Journeys';
 import { Artwork } from './Artwork';
+import { Profile } from './Profile';
 
 const glyphs = {
   home: 'home',
@@ -100,10 +101,21 @@ export default function Navigation() {
     setPending(undefined);
   }
   const [query, setQuery] = useState(route.query);
-  const { enabled, session, hasHandle, pending: ending, reload, logout, intent, remember } = useLocalSession();
+  const { enabled, session, hasHandle, pending: ending, reload, logout, profile: requestProfile, intent, remember } = useLocalSession();
   const live = enabled && !review && name !== 'directory';
-  const guard = access(route, live ? 'guest' : role, 'native');
   const signedIn = 'status' in session && session.status === 'authenticated' && !ending;
+  const profileMode = live && (screen?.id === 'S05' ? 'interests' : screen?.id === 'S32' ? 'profile' : screen?.id === 'S34' ? 'settings' : undefined);
+  const guard = signedIn && profileMode ? 'allow' : access(route, live ? 'guest' : role, 'native');
+  const signedAccount = signedIn && 'accountId' in session ? session.accountId : undefined;
+  useEffect(() => {
+    if (!live || !signedAccount || url !== '/' || intent) return;
+    let current = true;
+    void requestProfile(signedAccount).then((result) => {
+      if (current && 'status' in result && !result.profile.onboardingComplete) router.replace('/onboarding' as Href);
+    });
+    return () => { current = false; };
+  }, [live, signedAccount, url, intent, requestProfile]);
+
   const labels = sessionText[locale];
   const resume = signedIn && intent && intent.deadline > Date.now() && item &&
     detail(item) === intent.path && authReturnTo(intent.path) === intent.path;
@@ -264,6 +276,13 @@ export default function Navigation() {
     </View>
   );
   function content() {
+    if (signedIn && profileMode && 'accountId' in session)
+      return <Profile key={`${session.accountId}:${profileMode}`} mode={profileMode} accountId={session.accountId} go={go}
+        apply={(profile) => {
+          select('theme', profile.theme);
+          select('locale', profile.locale === 'system' ? Intl.DateTimeFormat().resolvedOptions().locale.startsWith('th') ? 'th' : 'en' : profile.locale);
+        }} />;
+
     if (guard === 'signedIn') return entry('home');
     if (guard === 'reviewOnly') return entry('directory');
     if (guard === 'denied') return <Label>{t.noAccess}</Label>;
@@ -271,7 +290,7 @@ export default function Navigation() {
       return (
         <>
           <Label>{t.memberOnly}</Label>
-          {live ? <><Label>{labels.privatePreview}</Label>{entry('directory')}</> : <>
+          {live ? profileMode ? guestLinks : <><Label>{labels.privatePreview}</Label>{entry('directory')}</> : <>
             {guestLinks}
             {button(t.continue, () => changeRole('member'))}
           </>}
@@ -505,7 +524,7 @@ export default function Navigation() {
                   : t[name]}
             </Label>
           )}
-          {screen && guard === 'allow' && (
+          {screen && guard === 'allow' && !profileMode && (
             <View testID={`screen-${screen.id}`} style={{ gap: 12 }}>
               {review && (
                 <Label variant="Caption" style={{ color: colors.muted }}>
