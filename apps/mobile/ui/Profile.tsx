@@ -90,6 +90,7 @@ export function Profile({ mode, accountId, go, apply }: {
         <Label>{t.theme}</Label><View style={styles.row}>{(['system','light','dark'] as const).map((choice) => chip(t[choice], () => edit('theme', choice), choice === draft.theme))}</View>
         {chip(t.alerts, () => edit('alerts', !draft.alerts), draft.alerts)}
         <Label variant="Caption">{t.alertsHint}</Label>
+        <Label variant="Caption">{t.lifecycle}</Label>
       </>}
       <Button state={busy ? 'loading' : disabled ? 'disabled' : 'default'} onPress={() => void save()}>{busy ? t.saving : mode === 'interests' ? t.continue : t.save}</Button>
       <View style={styles.row}>

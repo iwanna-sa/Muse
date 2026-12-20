@@ -1,6 +1,6 @@
 # Muse
 
-Phase 4 · CP4.4 · Local account profiles and interests
+Phase 4 · CP4.5 · [Local privacy and auth QA](docs/checkpoints/PHASE_04_REVIEW.md)
 
 The web and mobile apps default to a navigation demo with local sample designs. A separate opt-in mode exercises fictional email accounts against a local Auth instance and test inbox.
 
