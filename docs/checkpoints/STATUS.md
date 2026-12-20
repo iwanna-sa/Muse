@@ -12,4 +12,4 @@
 
 [CP4.4](CP_04_04.md) merged in [PR #10](https://github.com/iwanna-sa/Muse/pull/10).
 
-[CP4.5 privacy and auth QA](PHASE_04_REVIEW.md) is in review. Physical-device and live-provider acceptance evidence is pending.
+[CP4.5 privacy and auth QA](PHASE_04_REVIEW.md) merged in [PR #11](https://github.com/iwanna-sa/Muse/pull/11). Live-provider browser and native HTTP contract checks passed on the merged version. Installed-device sign-in and session persistence remain pending.

@@ -6,7 +6,7 @@
 | CP4.2 | [Confirmed local email registration and recovery](CP_04_02.md) |
 | CP4.3 | [Web cookies, native bearer sessions and provider integration](CP_04_03.md) |
 | CP4.4 | [Profile, preferences and interests](CP_04_04.md) · [merged PR #10](https://github.com/iwanna-sa/Muse/pull/10) |
-| CP4.5 | Local privacy controls and QA under review |
+| CP4.5 | [Merged PR #11](https://github.com/iwanna-sa/Muse/pull/11) · installed-device test pending |
 
 ## CP4.5 behavior
 
@@ -29,4 +29,12 @@ Local checks passed for 61 unit tests, lint, type checking, API and web builds, 
 
 Run npm test for quota expiry and generic response tests. Run npm run verify for lint, types, builds and smoke. After building, node scripts/smoke.mjs --privacy exercises the real Next proxy and Nest API using a recovery-provider fixture. PostgreSQL role and owner isolation coverage lives in npm run test:auth:pg. The CI auth UI job also runs the privacy smoke.
 
-Physical native sign-in against a reachable approved backend and full web/native E2E with a live provider remain open for this checkpoint. The previous Expo Go launch and JS exports cover startup and packaging only. Phase 4 release acceptance awaits that evidence and the owner's review.
+### Live local account run · 20 December 2026
+
+Chromium ran the actual Next forms against Nest, GoTrue 2.200.0, PostgreSQL 17.12 and a private SMTP capture. Registration, confirmation with the emailed code, sign-in, profile editing and persistence after reload passed. A separate sign-in using the native client contract read the same saved profile. Browser password recovery invalidated the earlier native session. The old password was rejected, the new password worked, and logout invalidated the fresh session.
+
+To repeat, start the disposable local stack described in the [README](../../README.md#local-email-account-testing), including the test inbox and OTP templates. With Chrome installed, run `node scripts/live-account-qa.mjs` from the repository root. Set `CHROME_PATH` to use a custom Chromium executable. The default web and API ports are 3000 and 3001. Override them using `MUSE_QA_WEB_ORIGIN` and `MUSE_API_ORIGIN`. Enter the two six-digit codes from the test inbox when prompted. Each run creates one fictional account in the disposable stack.
+
+### Installed-device check
+
+The native contract check exercises HTTP from Node. The installed Expo app, SecureStore persistence across app restarts and account sign-in on physical devices still need a device run. On an Android USB test device with debugging enabled and the API on port 3001, run `adb reverse tcp:3001 tcp:3001` before launching Expo in local-account mode. Use a fictional account, verify a saved profile after restarting the app, then sign out and verify that reopening Profile requires sign-in. The physical iPhone also needs an approved route to the host loopback API. Record the platform, device, tested commit and observed results for the Phase 4 review.
