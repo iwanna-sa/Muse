@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+import { verifyContentSchema } from './content-schema.fixture.mjs';
 import { migrationSql } from '../scripts/auth-postgres.mjs';
 import { readAuthSchemaConfig } from '../apps/api/src/auth-config.ts';
 
@@ -143,6 +144,7 @@ test('auth schema on actual PostgreSQL', async t => {
     assert.deepEqual(update(subjectA,a,fixture), { error: 'session_expired' });
     sql(`UPDATE muse_auth.users SET status='active' WHERE id='${a}'`);
   });
+  await t.test('content schema, discovery eligibility and keyset ordering', () => verifyContentSchema(sql, a));
   await t.test('migration reapply preserves data and rejects changed historical SQL', () => {
     assert.equal(migrate().status, 0);
     assert.equal(provision(subjectA), a);
@@ -153,10 +155,10 @@ test('auth schema on actual PostgreSQL', async t => {
   });
   await t.test('failed migration rolls back DDL and ledger together, then recovers', () => {
     sql(migrationSql([...actualMigrations(),
-      { name: '004_success_fixture.sql', source: 'CREATE TABLE muse_auth.failure_fixture(id int);' },
-      { name: '005_failure_fixture.sql', source: 'SELECT 1/0;' }]), false, /division by zero/);
+      { name: '005_success_fixture.sql', source: 'CREATE TABLE muse_auth.failure_fixture(id int);' },
+      { name: '006_failure_fixture.sql', source: 'SELECT 1/0;' }]), false, /division by zero/);
     assert.equal(sql("SELECT to_regclass('muse_auth.failure_fixture') IS NULL"), 't');
-    assert.equal(sql("SELECT count(*) FROM muse_auth.schema_migrations WHERE version IN ('004_success_fixture.sql','005_failure_fixture.sql')"), '0');
+    assert.equal(sql("SELECT count(*) FROM muse_auth.schema_migrations WHERE version IN ('005_success_fixture.sql','006_failure_fixture.sql')"), '0');
     assert.equal(migrate().status, 0);
   });
   await t.test('provisioning failure leaves no account or partial child records', () => {

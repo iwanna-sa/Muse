@@ -1,6 +1,10 @@
 # Muse changelog
 
-## Unreleased · CP4.4
+## Unreleased · CP5.1
+
+- Added local content migration 004, the shared Discover card and cursor contract, and database regression coverage.
+
+## CP4.4
 
 - Added owner-scoped account profile editor, optional interest onboarding and persisted account settings on Web and Mobile.
 - Added local migration 003 and a validated shared contract with atomic revision checks, private defaults and duplicate-handle handling.
