@@ -1,6 +1,6 @@
 # Muse
 
-Phase 4 · CP4.5 · [Local privacy and auth QA](docs/checkpoints/PHASE_04_REVIEW.md)
+Phase 5 · CP5.1 · [Content schema](docs/checkpoints/CP_05_01.md)
 
 The web and mobile apps default to a navigation demo with local sample designs. A separate opt-in mode exercises fictional email accounts against a local Auth instance and test inbox.
 
