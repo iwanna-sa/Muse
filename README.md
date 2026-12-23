@@ -1,6 +1,6 @@
 # Muse
 
-Phase 5 · CP5.1 · [Content schema](docs/checkpoints/CP_05_01.md)
+[Muse v1 roadmap · three remaining milestones](docs/MUSE_V1_ROADMAP.md) · Latest merged feature: [CP5.1 content schema](docs/checkpoints/CP_05_01.md)
 
 The web and mobile apps default to a navigation demo with local sample designs. A separate opt-in mode exercises fictional email accounts against a local Auth instance and test inbox.
 
