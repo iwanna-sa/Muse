@@ -21,6 +21,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   authActions, validSessionToken, health, foundationStatus, readConfig, type AuthAction, type FoundationStatus, type SessionResult, type ProfileResult,
 } from '@muse/contracts';
+import { mediaHandler } from './media-http.js';
 import { parsePort } from './port.js';
 import { createAuthFlow, providerSessions, readAuthFlowConfig } from './auth-flow.js';
 import { localAuthStorage } from './auth-storage.js';
@@ -189,6 +190,10 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule, {
   bodyParser: false,
   logger: ['warn', 'error'],
 });
+if (process.env.MUSE_MEDIA_MODE === 'local-images') {
+  if (!sessions || !storage) throw new RangeError('Local media requires local email accounts and storage');
+  app.use('/v1/media', mediaHandler(port, sessions.authorize, storage.media));
+}
 app.useBodyParser('json', { limit: '4kb', inflate: false });
 app.use((error: { status?: number }, _request: IncomingMessage, response: ServerResponse, _next: unknown) => {
   response.statusCode = error.status === 413 || error.status === 415 ? error.status : 400;
