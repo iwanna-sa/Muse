@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+import { verifyMedia } from './media-pipeline.fixture.mjs';
 import { verifyContentSchema } from './content-schema.fixture.mjs';
 import { migrationSql } from '../scripts/auth-postgres.mjs';
 import { readAuthSchemaConfig } from '../apps/api/src/auth-config.ts';
@@ -145,6 +146,8 @@ test('auth schema on actual PostgreSQL', async t => {
     sql(`UPDATE muse_auth.users SET status='active' WHERE id='${a}'`);
   });
   await t.test('content schema, discovery eligibility and keyset ordering', () => verifyContentSchema(sql, a));
+  await t.test('local media HTTP and PostgreSQL pipeline', () => verifyMedia(sql,
+    {subject:subjectA,accountId:a}, {subject:subjectB,accountId:b}));
   await t.test('migration reapply preserves data and rejects changed historical SQL', () => {
     assert.equal(migrate().status, 0);
     assert.equal(provision(subjectA), a);

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { parseProfileResult, type AccountProfile } from '@muse/contracts';
+import type { MediaStore, MediaSlot } from './media-http.ts';
 import type { ProfileIdentity } from './profile.js';
 
 export function localAuthStorage(databaseUrl: string) {
@@ -49,7 +50,38 @@ ${command}
     );
     return parseProfileResult(JSON.parse(result));
   }
+  function mediaFields(who: ProfileIdentity, slot: MediaSlot) {
+    return { MUSE_SUBJECT: who.subject, MUSE_OWNER: who.accountId, MUSE_POST: slot.post,
+      MUSE_VERSION: String(slot.version), MUSE_SLOT: String(slot.position) };
+  }
+  const bindings = String.raw`\getenv subject MUSE_SUBJECT
+\getenv owner MUSE_OWNER
+\getenv post MUSE_POST
+\getenv ver MUSE_VERSION
+\getenv pos MUSE_SLOT
+`;
+  const args = ":'subject'::uuid, :'owner'::uuid, :'post'::uuid, :'ver'::integer, :'pos'::integer";
+  const media: MediaStore = {
+    async owns(who, slot) {
+      return await run(`${bindings}SELECT muse_auth.owns_media_slot(${args});`, mediaFields(who, slot)) === 't';
+    },
+    async save(who, slot, images) {
+      // Base64 from server-generated buffers has no SQL quote or psql escape characters.
+      // Send image bytes on stdin, keeping process arguments and environment bounded.
+      const preview = images.preview.toString('base64');
+      const thumb = images.thumbnail.toString('base64');
+      return await run(`${bindings}SELECT muse_auth.save_local_image(${args},
+        decode('${preview}','base64'),decode('${thumb}','base64'));`, mediaFields(who, slot)) === 't';
+    },
+    async read(who, slot, variant) {
+      const result = await run(bindings + String.raw`\getenv variant MUSE_VARIANT
+SELECT encode(muse_auth.read_local_image(${args}, :'variant'),'base64');`,
+        { ...mediaFields(who, slot), MUSE_VARIANT: variant });
+      return result ? Buffer.from(result, 'base64') : undefined;
+    },
+  };
   return {
+    media,
     readProfile: (identity: ProfileIdentity) => profile(identity),
     updateProfile: (identity: ProfileIdentity, data: AccountProfile) => profile(identity, data),
     async provision(subject: string, consent: { revision: string; acceptedAt: string }) {
