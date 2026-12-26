@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+import { verifyIdeas } from './idea-editor.fixture.mjs';
 import { verifyMedia } from './media-pipeline.fixture.mjs';
 import { verifyContentSchema } from './content-schema.fixture.mjs';
 import { migrationSql } from '../scripts/auth-postgres.mjs';
@@ -147,6 +148,8 @@ test('auth schema on actual PostgreSQL', async t => {
   });
   await t.test('content schema, discovery eligibility and keyset ordering', () => verifyContentSchema(sql, a));
   await t.test('local media HTTP and PostgreSQL pipeline', () => verifyMedia(sql,
+    {subject:subjectA,accountId:a}, {subject:subjectB,accountId:b}));
+  await t.test('private idea lifecycle and submission freeze', () => verifyIdeas(sql,
     {subject:subjectA,accountId:a}, {subject:subjectB,accountId:b}));
   await t.test('migration reapply preserves data and rejects changed historical SQL', () => {
     assert.equal(migrate().status, 0);

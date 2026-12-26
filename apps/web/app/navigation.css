@@ -427,3 +427,27 @@ html:lang(th) .shell[lang="en"] {
 .account-profile textarea { resize: vertical; }
 .account-profile .profile-check { display: flex; align-items: center; min-height: 44px; }
 .account-profile p { overflow-wrap: anywhere; }
+
+.shell [data-idea-editor] fieldset {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.shell [data-idea-editor] label { display: grid; gap: 6px; }
+.shell [data-idea-editor] label:has(input[type=checkbox]) { display: flex; align-items: center; }
+.shell [data-idea-editor] input:not([type=checkbox]),
+.shell [data-idea-editor] textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  color: inherit;
+  background: var(--surface);
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+.shell [data-idea-editor] textarea { min-height: 90px; resize: vertical; }

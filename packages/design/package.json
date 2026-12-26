@@ -4,9 +4,17 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./idea-editor": "./src/idea-editor.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@muse/contracts": "0.1.0-dev.1",
+    "base64-js": "1.5.1"
+  },
+  "peerDependencies": {
+    "react": ">=19 <20"
   }
 }
