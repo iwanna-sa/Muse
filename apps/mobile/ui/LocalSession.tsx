@@ -189,3 +189,20 @@ export function useLocalSession() {
   if (!local) throw Error('Missing local account session');
   return local;
 }
+
+export async function nativeIdeaRequest(account:string, path:string, method:string, body?:string|ArrayBuffer, mime?:string) {
+  if (!origin || !path.startsWith('/v1/')) throw Error('unavailable');
+  const token=await SecureStore.getItemAsync(key,storage);
+  if (!validSessionToken(token)) throw Error('session_expired');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 65000);
+  try {
+    return await fetch(origin + path, {
+      method, body, signal: controller.signal, redirect: 'error', credentials: 'omit',
+      headers: { Authorization: `Bearer ${token}`, 'X-Muse-Account': account,
+        ...(mime ? { 'Content-Type': mime } : {}) },
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
