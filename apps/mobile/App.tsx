@@ -14,6 +14,7 @@ import { product } from '@muse/contracts';
 import {
   buttonStates,
   fieldStates,
+  palettes,
   parsePreferences,
   resolveDark,
   savePreference,
@@ -25,6 +26,7 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { useState, useEffect, useContext } from 'react';
 import {
+  AccessibilityInfo,
   Pressable,
   ScrollView,
   StatusBar,
@@ -51,6 +53,18 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function App() {
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const system = useColorScheme();
+  const [reduceMotion, setReduceMotion] = useState(true);
+  useEffect(() => {
+    let pending = true;
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', value => {
+      pending = false;
+      setReduceMotion(value);
+    });
+    void AccessibilityInfo.isReduceMotionEnabled().then(value => {
+      if (pending) setReduceMotion(value);
+    }).catch(() => {});
+    return () => { pending = false; subscription.remove(); };
+  }, []);
   const [fonts, fontError] = useFonts({
     ...Feather.font,
     en400,
@@ -81,7 +95,19 @@ export default function App() {
       <Display.Provider value={{ isDark, locale: prefs.locale, fonts }}>
         <Session prefs={prefs} select={select}>
           <LocalSession>
-            <Stack screenOptions={{ headerShown: false, gestureEnabled: true }} />
+            <Stack screenOptions={({ route }) => {
+              const slug = (route.params as { slug?: string[] | string } | undefined)?.slug;
+              const path = Array.isArray(slug) ? slug.join('/') : slug;
+              const tab = route.name === 'index' || ['explore', 'library', 'me'].includes(path ?? '');
+              return {
+                headerShown: false,
+                gestureEnabled: true,
+                contentStyle: { backgroundColor: palettes[isDark ? 'dark' : 'light'].bg },
+                animation: reduceMotion ? 'none' : tab ? 'fade' :
+                  path === 'create' ? 'slide_from_bottom' : 'default',
+                ...(tab ? { animationDuration: 180 } : {}),
+              };
+            }} />
           </LocalSession>
         </Session>
       </Display.Provider>
