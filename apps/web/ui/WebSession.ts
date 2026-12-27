@@ -129,3 +129,10 @@ export function useWebSession(enabled: boolean) {
   }
   return { session, reload, logout, pending, hasHandle };
 }
+
+export async function webIdeaRequest(account: string, path: string, method: string, body?: string | ArrayBuffer, mime?: string) {
+  if (!path.startsWith('/v1/')) throw Error('invalid_input');
+  const proof = method === 'GET' ? undefined : (await request('session')).csrfToken;
+  return fetch(`/api/work/${path.slice(4)}`, {method,body,credentials:'same-origin',redirect:'error',cache:'no-store',
+    headers:{...csrf(proof),'X-Muse-Account':account,...(mime ? {'Content-Type':mime} : {})}});
+}

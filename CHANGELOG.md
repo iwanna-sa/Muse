@@ -1,6 +1,10 @@
 # Muse changelog
 
-## Unreleased · CP5.1
+## Unreleased · CP5.2
+
+- Added opt-in [local draft image intake](docs/checkpoints/CP_05_02.md), signed private image access, and thumbnail generation.
+
+## CP5.1
 
 - Added local content migration 004, the shared Discover card and cursor contract, and database regression coverage.
 

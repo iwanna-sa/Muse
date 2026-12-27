@@ -19,8 +19,9 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  authActions, validSessionToken, health, foundationStatus, readConfig, type AuthAction, type FoundationStatus, type SessionResult, type ProfileResult,
+  validIdeaInput, authActions, validSessionToken, health, foundationStatus, readConfig, type AuthAction, type FoundationStatus, type SessionResult, type ProfileResult,
 } from '@muse/contracts';
+import { mediaHandler } from './media-http.js';
 import { parsePort } from './port.js';
 import { createAuthFlow, providerSessions, readAuthFlowConfig } from './auth-flow.js';
 import { localAuthStorage } from './auth-storage.js';
@@ -182,13 +183,36 @@ class LocalAuthController {
   }
 }
 
-@Module({ controllers: [HealthController, FoundationController, LocalAuthController] })
+@Controller('v1/ideas')
+class IdeaController {
+  @Post(':op')
+  @Header('Cache-Control', 'private, no-store')
+  async editor(@Param('op') op: string, @Body() data: unknown, @Req() request: IncomingMessage, @Res() response: ServerResponse) {
+    if (process.env.MUSE_MEDIA_MODE !== 'local-images' || !storage || !sessions) return reply(response,404,{error:'unavailable'});
+    if (!authRequest(request,true) || !validIdeaInput(op,data)) return reply(response,400,{error:'invalid_input'});
+    const token = bearer(request);
+    if (!token) return reply(response,401,{error:'session_expired'});
+    try {
+      const identity = await sessions.authorize(token);
+      if ('error' in identity) return reply(response,identity.error === 'unavailable' ? 503 : 401,identity);
+      if (identity.accountId !== request.headers['x-muse-account']) return reply(response,409,{error:'conflict'});
+      const result = await storage.idea(identity,op,data);
+      return reply(response,result.error === 'session_expired' ? 401 : result.error ? 409 : 200,result);
+    } catch { return reply(response,503,{error:'unavailable'}); }
+  }
+}
+
+@Module({ controllers: [HealthController, FoundationController, LocalAuthController, IdeaController] })
 class AppModule {}
 
 const app = await NestFactory.create<NestExpressApplication>(AppModule, {
   bodyParser: false,
   logger: ['warn', 'error'],
 });
+if (process.env.MUSE_MEDIA_MODE === 'local-images') {
+  if (!sessions || !storage) throw new RangeError('Local media requires local email accounts and storage');
+  app.use('/v1/media', mediaHandler(port, sessions.authorize, storage.media));
+}
 app.useBodyParser('json', { limit: '4kb', inflate: false });
 app.use((error: { status?: number }, _request: IncomingMessage, response: ServerResponse, _next: unknown) => {
   response.statusCode = error.status === 413 || error.status === 415 ? error.status : 400;

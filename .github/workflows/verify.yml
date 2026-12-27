@@ -1,7 +1,7 @@
 name: Muse verification
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'phase/05-local-draft-images']
   push:
     branches: [main]
 permissions:

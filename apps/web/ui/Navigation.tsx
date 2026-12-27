@@ -2,6 +2,7 @@
 
 import { ActionSheet, Product } from './Journeys';
 import { requestWebProfile, useWebSession } from './WebSession';
+import { IdeaEditor } from './IdeaEditor';
 import { Profile } from './Profile';
 import { authReturnTo } from '@muse/contracts';
 import {
@@ -142,7 +143,9 @@ export default function Navigation({ initial, localAccounts = false }: { initial
   const signedIn = 'status' in session && session.status === 'authenticated' && !ending;
   const labels = sessionText[prefs.locale];
   const profileMode = live && (screen?.id === 'S05' ? 'interests' : screen?.id === 'S32' ? 'profile' : screen?.id === 'S34' ? 'settings' : undefined);
-  const guard = signedIn && profileMode ? 'allow' : access(route, live ? 'guest' : role, 'web');
+  const ideaEditor = live && name === 'idea';
+  const creation = live && name === 'create';
+  const guard = signedIn && (profileMode || ideaEditor || creation) ? 'allow' : access(route, live ? 'guest' : role, 'web');
   const signedAccount = signedIn && 'accountId' in session ? session.accountId : undefined;
   useEffect(() => {
     if (!live || !signedAccount || url !== '/' || intent) return;
@@ -329,6 +332,8 @@ export default function Navigation({ initial, localAccounts = false }: { initial
     </section>
   );
   function content() {
+    if (signedIn && ideaEditor && 'accountId' in session) return <IdeaEditor key={session.accountId} account={session.accountId} locale={prefs.locale} />;
+    if (signedIn && creation) return group(['idea']);
     if (signedIn && profileMode && 'accountId' in session)
       return <Profile key={`${session.accountId}:${profileMode}`} mode={profileMode} locale={prefs.locale} accountId={session.accountId}
         go={go} apply={(profile) => {
@@ -355,7 +360,7 @@ export default function Navigation({ initial, localAccounts = false }: { initial
           {guard === 'member' ? (
             <>
               {' '}
-              {live ? profileMode ? guestLinks : <p>{labels.privatePreview} {entry('directory')}</p> : <>
+              {live ? (profileMode || creation || ideaEditor) ? guestLinks : <p>{labels.privatePreview} {entry('directory')}</p> : <>
                 {guestLinks}
                 <button type="button" className="cta" onClick={() => changeRole('member')}>
                   {t.continue}
@@ -605,8 +610,8 @@ export default function Navigation({ initial, localAccounts = false }: { initial
           {screen && (review || screen.stage !== 'mock') && (
             <small className="badge">{stageName(screen, prefs.locale)}</small>
           )}
-          {!review && !profileMode && <small data-mock="">{journeyCopy(prefs.locale).mock}</small>}
-          {guard === 'allow' && !profileMode && isInteractive(route) && (
+          {!review && !profileMode && !ideaEditor && !creation && <small data-mock="">{journeyCopy(prefs.locale).mock}</small>}
+          {guard === 'allow' && !profileMode && !ideaEditor && !creation && isInteractive(route) && (
             <Product
               key={url}
               url={url}
@@ -618,7 +623,7 @@ export default function Navigation({ initial, localAccounts = false }: { initial
               locale={prefs.locale}
             />
           )}
-          {screen && guard === 'allow' && !profileMode && !auth && !isInteractive(route) && (
+          {screen && guard === 'allow' && !profileMode && !ideaEditor && !creation && !auth && !isInteractive(route) && (
             <Blocks
               variant={name}
               key={url}

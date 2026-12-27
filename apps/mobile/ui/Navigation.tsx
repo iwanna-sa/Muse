@@ -53,6 +53,7 @@ import { useLocalSession } from './LocalSession';
 import { Directory, Auth, Blocks } from './Screens';
 import { ActionSheet, Product } from './Journeys';
 import { Artwork } from './Artwork';
+import { IdeaEditor } from './IdeaEditor';
 import { Profile } from './Profile';
 
 const glyphs = {
@@ -105,7 +106,9 @@ export default function Navigation() {
   const live = enabled && !review && name !== 'directory';
   const signedIn = 'status' in session && session.status === 'authenticated' && !ending;
   const profileMode = live && (screen?.id === 'S05' ? 'interests' : screen?.id === 'S32' ? 'profile' : screen?.id === 'S34' ? 'settings' : undefined);
-  const guard = signedIn && profileMode ? 'allow' : access(route, live ? 'guest' : role, 'native');
+  const ideaEditor = live && name === 'idea';
+  const creation = live && name === 'create';
+  const guard = signedIn && (profileMode || ideaEditor || creation) ? 'allow' : access(route, live ? 'guest' : role, 'native');
   const signedAccount = signedIn && 'accountId' in session ? session.accountId : undefined;
   useEffect(() => {
     if (!live || !signedAccount || url !== '/' || intent) return;
@@ -276,6 +279,8 @@ export default function Navigation() {
     </View>
   );
   function content() {
+    if (signedIn && ideaEditor && 'accountId' in session) return <IdeaEditor key={session.accountId} account={session.accountId} />;
+    if (signedIn && creation) return entry('idea');
     if (signedIn && profileMode && 'accountId' in session)
       return <Profile key={`${session.accountId}:${profileMode}`} mode={profileMode} accountId={session.accountId} go={go}
         apply={(profile) => {
@@ -290,7 +295,7 @@ export default function Navigation() {
       return (
         <>
           <Label>{t.memberOnly}</Label>
-          {live ? profileMode ? guestLinks : <><Label>{labels.privatePreview}</Label>{entry('directory')}</> : <>
+          {live ? (profileMode || creation || ideaEditor) ? guestLinks : <><Label>{labels.privatePreview}</Label>{entry('directory')}</> : <>
             {guestLinks}
             {button(t.continue, () => changeRole('member'))}
           </>}
@@ -524,7 +529,7 @@ export default function Navigation() {
                   : t[name]}
             </Label>
           )}
-          {screen && guard === 'allow' && !profileMode && (
+          {screen && guard === 'allow' && !profileMode && !ideaEditor && !creation && (
             <View testID={`screen-${screen.id}`} style={{ gap: 12 }}>
               {review && (
                 <Label variant="Caption" style={{ color: colors.muted }}>

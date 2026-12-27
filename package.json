@@ -20,7 +20,7 @@
     "api:check": "node scripts/api-check.mjs",
     "db:migrate:auth": "node scripts/auth-migrate.mjs",
     "test:auth:ui": "node scripts/smoke.mjs --auth-ui",
-    "test:auth:pg": "node --test test/auth-schema.pg.mjs",
+    "test:auth:pg": "npm run build -w @muse/contracts && node --test test/auth-schema.pg.mjs",
     "test:parity": "node scripts/smoke.mjs --parity",
     "test:navigation": "node scripts/smoke.mjs --navigation",
     "test:directory": "node scripts/smoke.mjs --directory",
