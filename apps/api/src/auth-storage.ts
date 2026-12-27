@@ -82,6 +82,15 @@ SELECT encode(muse_auth.read_local_image(${args}, :'variant'),'base64');`,
   };
   return {
     media,
+    async idea(who: ProfileIdentity, op: string, data: unknown) {
+      const result = await run(String.raw`\getenv subject MUSE_SUBJECT
+\getenv owner MUSE_OWNER
+\getenv op MUSE_OP
+\getenv data MUSE_DATA
+SELECT muse_auth.idea_editor(:'subject'::uuid, :'owner'::uuid, :'op', :'data'::jsonb);`,
+        { MUSE_SUBJECT:who.subject, MUSE_OWNER:who.accountId, MUSE_OP:op, MUSE_DATA:JSON.stringify(data) });
+      return JSON.parse(result);
+    },
     readProfile: (identity: ProfileIdentity) => profile(identity),
     updateProfile: (identity: ProfileIdentity, data: AccountProfile) => profile(identity, data),
     async provision(subject: string, consent: { revision: string; acceptedAt: string }) {
