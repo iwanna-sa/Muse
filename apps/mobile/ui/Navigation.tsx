@@ -192,7 +192,11 @@ export default function Navigation() {
         accessibilityRole="button"
         accessibilityState={{ selected: on }}
         accessibilityLabel={t[key]}
-        onPress={() => go(paths[key])}
+        onPress={() => {
+          const peerTab = bottom && key !== 'create' && name !== 'create' &&
+            (feedTab || tabs.some(tab => tab === name));
+          go(paths[key], peerTab);
+        }}
         style={[
           s.icon,
           bottom
@@ -200,7 +204,10 @@ export default function Navigation() {
             : { width: 48, backgroundColor: on ? colors.surface : colors.bg },
         ]}
       >
-        <Feather name={glyphs[key]} size={24} color={colors.text} />
+        <View style={bottom && { paddingHorizontal: 14, paddingVertical: 3, borderRadius: 14,
+          backgroundColor: on ? colors.selected : 'transparent' }}>
+          <Feather name={glyphs[key]} size={24} color={bottom && on ? colors.onSelected : colors.text} />
+        </View>
         {bottom && (
           <Label variant="Caption" style={{ fontSize: usable < 360 ? 11 : 12 }}>
             {t[key]}
