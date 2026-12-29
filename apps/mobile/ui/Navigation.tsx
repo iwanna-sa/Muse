@@ -205,11 +205,11 @@ export default function Navigation() {
         ]}
       >
         <View style={bottom && { paddingHorizontal: 14, paddingVertical: 3, borderRadius: 14,
-          backgroundColor: on ? colors.selected : 'transparent' }}>
-          <Feather name={glyphs[key]} size={24} color={bottom && on ? colors.onSelected : colors.text} />
+          backgroundColor: on ? `${colors.accent}18` : 'transparent' }}>
+          <Feather name={glyphs[key]} size={24} color={on ? colors.accent : colors.text} />
         </View>
         {bottom && (
-          <Label variant="Caption" style={{ fontSize: usable < 360 ? 11 : 12 }}>
+          <Label variant="Caption" style={{ fontSize: usable < 360 ? 11 : 12, color: on ? colors.accent : colors.text }}>
             {t[key]}
           </Label>
         )}
