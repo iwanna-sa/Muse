@@ -63,10 +63,18 @@ html:lang(th) .shell[lang="en"] {
   padding: 0;
   border-radius: 12px;
 }
-.shell .nav-link:hover,
-.shell .square:hover,
-.shell .nav-link[aria-current] {
+.shell .square:hover {
   background: var(--surface);
+}
+.shell .nav-link[aria-current="page"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg));
+}
+@media (hover: hover) {
+  .shell .nav-link:not([aria-current]):hover {
+    color: var(--accentHover);
+    background: var(--hover);
+  }
 }
 .shell .nav-link[aria-current] svg {
   stroke-width: 2.8;
@@ -324,10 +332,6 @@ html:lang(th) .shell[lang="en"] {
   }
   .shell .nav-link[aria-current] {
     font-weight: 600;
-    background: var(--bg);
-  }
-  .shell .nav-link[aria-current] svg {
-    fill: var(--hover);
   }
   .shell .mark {
     margin-right: auto;
