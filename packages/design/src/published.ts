@@ -14,6 +14,7 @@ export const publishedCopy = {
 export function usePublished(endpoint:string) {
   const [state,setState]=useState<CatalogState>({status:'loading'});
   const [attempt,setAttempt]=useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retry reruns the same endpoint.
   useEffect(()=>{
     const controller=new AbortController();
     let active=true;
