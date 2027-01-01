@@ -53,5 +53,25 @@ export async function verifyIdeas(sql, owner, other) {
     sql(`SELECT status||':'||visibility FROM muse_content.posts WHERE id='${draft.id}'`),
     'draft:private',
   );
+  const decide = (op, ver=3) => `SELECT muse_content.decide_idea('${draft.id}',${ver},'${op}')`;
+  const visible = () => sql(`SELECT count(*) FROM muse_content.discover_cards WHERE id='${draft.id}'`);
+  const queued = () => sql(`SELECT count(*) FROM muse_content.idea_review_queue WHERE id='${draft.id}'`);
+  assert.equal(queued(), '1');
+  sql(`SET ROLE muse_auth_runtime; ${decide('approve')}`, false);
+  sql(decide('approve', 2), false);
+  assert.equal(visible(), '0');
+  sql(`SAVEPOINT reject_test; ${decide('reject')};
+    DO $ BEGIN IF EXISTS (SELECT FROM muse_content.idea_review_queue WHERE id='${draft.id}')
+      OR EXISTS (SELECT FROM muse_content.discover_cards WHERE id='${draft.id}') THEN
+      RAISE EXCEPTION 'Rejected submission exposed'; END IF; END $;
+    ROLLBACK TO reject_test`);
+  sql(decide('approve'));
+  assert.equal(visible(), '1');
+  assert.equal(queued(), '0');
+  sql(decide('reject'), false);
+  sql(decide('remove'));
+  assert.equal(visible(), '0');
+  sql(decide('approve'), false);
+  assert.equal(sql(`SELECT count(*) FROM muse_content.idea_review_events WHERE post_id='${draft.id}'`), '2');
   assert.equal((await idea(owner, 'save', initial)).draft.version, 1);
 }
