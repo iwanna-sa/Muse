@@ -61,9 +61,9 @@ export async function verifyIdeas(sql, owner, other) {
   sql(decide('approve', 2), false);
   assert.equal(visible(), '0');
   sql(`SAVEPOINT reject_test; ${decide('reject')};
-    DO $ BEGIN IF EXISTS (SELECT FROM muse_content.idea_review_queue WHERE id='${draft.id}')
+    DO $check$ BEGIN IF EXISTS (SELECT FROM muse_content.idea_review_queue WHERE id='${draft.id}')
       OR EXISTS (SELECT FROM muse_content.discover_cards WHERE id='${draft.id}') THEN
-      RAISE EXCEPTION 'Rejected submission exposed'; END IF; END $;
+      RAISE EXCEPTION 'Rejected submission exposed'; END IF; END $check$;
     ROLLBACK TO reject_test`);
   sql(decide('approve'));
   assert.equal(visible(), '1');
