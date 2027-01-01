@@ -1,3 +1,5 @@
+ALTER INDEX muse_content.idea_review_queue RENAME TO idea_review_queue_idx;
+
 -- Local database operators review the exact version the creator submitted.
 CREATE VIEW muse_content.idea_review_queue AS
 SELECT p.id, v.version, v.title, v.description, v.credit, v.rights, w.submitted_at
