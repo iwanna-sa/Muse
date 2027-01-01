@@ -7,7 +7,7 @@ export function Published({id,locale}:{id:string;locale:'th'|'en'}) {
   return <section className="notice">
     {id!=='latest' && <a href="/">{t.back}</a>}
     {state.status==='list' ? <><h2>{t.heading}</h2>{state.items.length
-      ? <ul>{state.items.map(item=><li key={item.id}><a href={`/published/${item.id}`}>{item.title}</a> · {item.credit}</li>)}</ul>
+      ? <ul className="published-grid">{state.items.map(item=><li key={item.id}><a href={`/published/${item.id}`}><img loading="lazy" alt="" src={`/api/discover/thumb-${item.id}`}/><strong>{item.title}</strong></a><small>{item.credit}</small></li>)}</ul>
       : <p>{t.empty}</p>}</> : state.status==='detail' ? <>
       <h2>{state.idea.title}</h2><img src={`data:image/webp;base64,${state.idea.image}`} alt={state.idea.title} style={{maxWidth:'100%'}}/>
       <p>{state.idea.description}</p><p>{t.rights} · {state.idea.credit}</p>
