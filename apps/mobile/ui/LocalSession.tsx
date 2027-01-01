@@ -16,6 +16,7 @@ function configuredOrigin() {
   }
 }
 const origin = configuredOrigin();
+export const publishedOrigin = Constants.expoConfig?.extra?.publishedEnabled === true ? origin : undefined;
 const key = origin ? `muse.local.session.${origin.split(':').at(-1)}` : 'muse.local.session';
 const endpoint = origin && `${origin}/v1/auth`;
 
