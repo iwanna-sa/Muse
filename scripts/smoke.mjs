@@ -124,6 +124,8 @@ if (process.argv.includes('--auth-ui')) {
   });
 }
 if (process.argv.includes('--idea-ui') || process.argv.includes('--auth-ui')) {
+  const { checkPublished } = await import('./published-ui.mjs');
+  await checkPublished(probe, require.resolve('next/dist/bin/next'));
   const { checkIdeaEditor } = await import('./idea-editor-ui.mjs');
   await checkIdeaEditor(probe, require.resolve('next/dist/bin/next'));
 }

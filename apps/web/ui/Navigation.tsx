@@ -2,6 +2,7 @@
 
 import { ActionSheet, Product } from './Journeys';
 import { requestWebProfile, useWebSession } from './WebSession';
+import { Published } from './Published';
 import { IdeaEditor } from './IdeaEditor';
 import { Profile } from './Profile';
 import { authReturnTo } from '@muse/contracts';
@@ -115,8 +116,9 @@ function useLocation(initial: string) {
   return { url, go, back };
 }
 
-export default function Navigation({ initial, localAccounts = false }: { initial: string; localAccounts?: boolean }) {
+export default function Navigation({ initial, localAccounts = false, publishedEnabled = false }: { initial: string; localAccounts?: boolean; publishedEnabled?: boolean }) {
   const { url, go, back } = useLocation(initial);
+  const publishedId = /^\/published\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.exec(url)?.[1];
   const route = resolveRoute(url);
   const { name, item, screen, review } = route;
   const auth = screen && screen.id <= 'S04';
@@ -162,6 +164,7 @@ export default function Navigation({ initial, localAccounts = false }: { initial
     if (!auth && intent && url !== intent.path) setIntent(undefined);
     setShowPicker(false);
   }, [url, auth, intent]);
+  const publicPage = live && publishedEnabled && (name === 'home' || Boolean(publishedId));
   const activeFeed = feed.some((x) => x === name);
   const compact = width < 600;
   useLayoutEffect(() => {
@@ -332,6 +335,7 @@ export default function Navigation({ initial, localAccounts = false }: { initial
     </section>
   );
   function content() {
+    if (publicPage) return <Published key={url} id={publishedId ?? 'latest'} locale={prefs.locale} />;
     if (signedIn && ideaEditor && 'accountId' in session) return <IdeaEditor key={session.accountId} account={session.accountId} locale={prefs.locale} />;
     if (signedIn && creation) return group(['idea']);
     if (signedIn && profileMode && 'accountId' in session)
@@ -586,7 +590,7 @@ export default function Navigation({ initial, localAccounts = false }: { initial
                 .filter((key) => !compact || key === 'notifications')
                 .map((key) => link(paths[key], <Icon name={key} />, 'square', t[key]))}
             </div>
-            {activeFeed && (
+            {activeFeed && !publicPage && (
               <div className="pills streams">
                 {feed.map((key) => link(paths[key], key === 'home' ? t.forYou : t[key]))}
               </div>
@@ -594,7 +598,7 @@ export default function Navigation({ initial, localAccounts = false }: { initial
             {compact && renderSearch()}
           </header>
         )}
-        {!auth && (!activeFeed || review) && (
+        {!publicPage && !auth && (!activeFeed || review) && (
           <div className="heading">
             {!compact && !isolated && backButton}
             <h2>
@@ -610,8 +614,8 @@ export default function Navigation({ initial, localAccounts = false }: { initial
           {screen && (review || screen.stage !== 'mock') && (
             <small className="badge">{stageName(screen, prefs.locale)}</small>
           )}
-          {!review && !profileMode && !ideaEditor && !creation && <small data-mock="">{journeyCopy(prefs.locale).mock}</small>}
-          {guard === 'allow' && !profileMode && !ideaEditor && !creation && isInteractive(route) && (
+          {!review && !publicPage && !profileMode && !ideaEditor && !creation && <small data-mock="">{journeyCopy(prefs.locale).mock}</small>}
+          {guard === 'allow' && !publicPage && !profileMode && !ideaEditor && !creation && isInteractive(route) && (
             <Product
               key={url}
               url={url}
@@ -623,7 +627,7 @@ export default function Navigation({ initial, localAccounts = false }: { initial
               locale={prefs.locale}
             />
           )}
-          {screen && guard === 'allow' && !profileMode && !ideaEditor && !creation && !auth && !isInteractive(route) && (
+          {screen && guard === 'allow' && !publicPage && !profileMode && !ideaEditor && !creation && !auth && !isInteractive(route) && (
             <Blocks
               variant={name}
               key={url}

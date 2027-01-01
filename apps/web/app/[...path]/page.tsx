@@ -18,7 +18,7 @@ export default async function Page({
   }
   return (
     <Navigation
-      localAccounts={isLocalAccountMode(process.env)}
+      publishedEnabled={process.env.MUSE_MEDIA_MODE === 'local-images'} localAccounts={isLocalAccountMode(process.env)}
       initial={`/${path.map(encodeURIComponent).join('/')}${search.size ? `?${search}` : ''}`}
     />
   );
