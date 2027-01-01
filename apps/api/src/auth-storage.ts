@@ -82,6 +82,11 @@ SELECT encode(muse_auth.read_local_image(${args}, :'variant'),'base64');`,
   };
   return {
     media,
+    async published(id: string) {
+      const result = await run(String.raw`\getenv key MUSE_POST
+SELECT muse_auth.published_idea(NULLIF(:'key','latest')::uuid);`, { MUSE_POST: id });
+      return result ? JSON.parse(result) : null;
+    },
     async idea(who: ProfileIdentity, op: string, data: unknown) {
       const result = await run(String.raw`\getenv subject MUSE_SUBJECT
 \getenv owner MUSE_OWNER
