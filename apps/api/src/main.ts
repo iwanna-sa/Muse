@@ -207,11 +207,17 @@ class DiscoverController {
   @Get(':key')
   async read(@Param('key') key: string, @Req() req: IncomingMessage, @Res() res: ServerResponse) {
     res.setHeader('Cache-Control','no-store');
+    const thumbnail = key.startsWith('thumb-');
+    const id = thumbnail ? key.slice(6) : key;
     if (!storage || process.env.MUSE_MEDIA_MODE !== 'local-images' || !authRequest(req,false) ||
-      !(key === 'latest' || /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(key)))
+      !((!thumbnail && id === 'latest') || /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)))
       return reply(res,404,{error:'not_found'});
     try {
-      const value = await storage.published(key);
+      const value = await storage.published(id);
+      if (value && thumbnail) {
+        res.setHeader('Content-Type','image/webp');
+        return res.end(Buffer.from(value.image,'base64'));
+      }
       return reply(res,value ? 200 : 404,value ?? {error:'not_found'});
     } catch { return reply(res,503,{error:'unavailable'}); }
   }
