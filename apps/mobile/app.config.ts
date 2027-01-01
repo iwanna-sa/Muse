@@ -10,5 +10,5 @@ export default function configure({ config }: ConfigContext): Partial<ExpoConfig
   const port = origin.match(/^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})$/)?.[1];
   if (!port || Number(port) > 65535)
     throw new RangeError('Native local accounts require a loopback API');
-  return { ...config, extra: { ...config.extra, localAccountOrigin: origin } };
+  return { ...config, extra: { ...config.extra, localAccountOrigin: origin, publishedEnabled: process.env.MUSE_MEDIA_MODE === 'local-images' } };
 }
