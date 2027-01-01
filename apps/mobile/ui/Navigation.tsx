@@ -49,10 +49,11 @@ import {
 } from '@muse/design';
 import { Label, styles, useDisplay } from './Components';
 import { useSession } from './Session';
-import { useLocalSession } from './LocalSession';
+import { publishedOrigin, useLocalSession } from './LocalSession';
 import { Directory, Auth, Blocks } from './Screens';
 import { ActionSheet, Product } from './Journeys';
 import { Artwork } from './Artwork';
+import { Published } from './Published';
 import { IdeaEditor } from './IdeaEditor';
 import { Profile } from './Profile';
 
@@ -76,6 +77,7 @@ export default function Navigation() {
     if (typeof value === 'string') options.set(key, value);
   }
   const url = `/${parts.map(encodeURIComponent).join('/')}${options.toString() ? `?${options}` : ''}`;
+  const publishedId = /^\/published\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.exec(url)?.[1];
   const route = resolveRoute(url);
   const { name, item, screen, review } = route;
   const auth = screen && screen.id <= 'S04';
@@ -139,6 +141,7 @@ export default function Navigation() {
       };
     }, [live, reload]),
   );
+  const publicPage = live && publishedOrigin && (name === 'home' || Boolean(publishedId));
   const home = name === 'home' && !review;
   const feedTab = feed.some((x) => x === name);
   const items = filtered(
@@ -286,6 +289,7 @@ export default function Navigation() {
     </View>
   );
   function content() {
+    if (publicPage && publishedOrigin) return <Published key={url} origin={publishedOrigin} id={publishedId ?? 'latest'} go={go} />;
     if (signedIn && ideaEditor && 'accountId' in session) return <IdeaEditor key={session.accountId} account={session.accountId} />;
     if (signedIn && creation) return entry('idea');
     if (signedIn && profileMode && 'accountId' in session)
@@ -513,7 +517,7 @@ export default function Navigation() {
               {'error' in session && session.error === 'unavailable' && button(labels.retry, () => void reload())}
             </View>
           )}
-          {feedTab && (
+          {feedTab && !publicPage && (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -527,7 +531,7 @@ export default function Navigation() {
           {((compact && !isolated) ||
             (review && ['search', 'results', 'explore'].includes(name))) &&
             searchBox}
-          {!auth && !screen?.internal && (!feedTab || review) && (
+          {!publicPage && !auth && !screen?.internal && (!feedTab || review) && (
             <Label variant="Title">
               {name === 'results'
                 ? route.query
@@ -536,7 +540,7 @@ export default function Navigation() {
                   : t[name]}
             </Label>
           )}
-          {screen && guard === 'allow' && !profileMode && !ideaEditor && !creation && (
+          {screen && guard === 'allow' && !publicPage && !profileMode && !ideaEditor && !creation && (
             <View testID={`screen-${screen.id}`} style={{ gap: 12 }}>
               {review && (
                 <Label variant="Caption" style={{ color: colors.muted }}>
