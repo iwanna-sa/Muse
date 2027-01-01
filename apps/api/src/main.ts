@@ -202,7 +202,22 @@ class IdeaController {
   }
 }
 
-@Module({ controllers: [HealthController, FoundationController, LocalAuthController, IdeaController] })
+@Controller('v1/discover')
+class DiscoverController {
+  @Get(':key')
+  async read(@Param('key') key: string, @Req() req: IncomingMessage, @Res() res: ServerResponse) {
+    res.setHeader('Cache-Control','no-store');
+    if (!storage || process.env.MUSE_MEDIA_MODE !== 'local-images' || !authRequest(req,false) ||
+      !(key === 'latest' || /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(key)))
+      return reply(res,404,{error:'not_found'});
+    try {
+      const value = await storage.published(key);
+      return reply(res,value ? 200 : 404,value ?? {error:'not_found'});
+    } catch { return reply(res,503,{error:'unavailable'}); }
+  }
+}
+
+@Module({ controllers: [HealthController, FoundationController, LocalAuthController, IdeaController, DiscoverController] })
 class AppModule {}
 
 const app = await NestFactory.create<NestExpressApplication>(AppModule, {
