@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { localAuthStorage } from '../apps/api/src/auth-storage.ts';
 
 export async function verifyIdeas(sql, owner, other) {
-  const { idea, media } = localAuthStorage(process.env.MUSE_AUTH_DATABASE_URL);
+  const { idea, media, published } = localAuthStorage(process.env.MUSE_AUTH_DATABASE_URL);
   const read = (who) => idea(who, 'read', {});
   assert.deepEqual(await read(owner), { draft: null });
   const initial = {
@@ -65,11 +65,18 @@ export async function verifyIdeas(sql, owner, other) {
       OR EXISTS (SELECT FROM muse_content.discover_cards WHERE id='${draft.id}') THEN
       RAISE EXCEPTION 'Rejected submission exposed'; END IF; END $check$;
     ROLLBACK TO reject_test`);
+  assert.equal(await published(draft.id),null);
   sql(decide('approve'));
+  assert.ok((await published('latest')).items.some(item=>item.id===draft.id));
+  const detail=await published(draft.id);
+  assert.equal(detail.credit,'Nara');
+  assert.deepEqual(Buffer.from(detail.image,'base64'),bytes);
   assert.equal(visible(), '1');
   assert.equal(queued(), '0');
   sql(decide('reject'), false);
   sql(decide('remove'));
+  assert.equal(await published(draft.id),null);
+  assert.ok(!(await published('latest')).items.some(item=>item.id===draft.id));
   assert.equal(visible(), '0');
   sql(decide('approve'), false);
   assert.equal(sql(`SELECT count(*) FROM muse_content.idea_review_events WHERE post_id='${draft.id}'`), '2');
