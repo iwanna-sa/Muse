@@ -2,6 +2,7 @@
 
 import { ActionSheet, Product } from './Journeys';
 import { requestWebProfile, useWebSession } from './WebSession';
+import {discoverSearchPath, type DiscoverPlatform} from '@muse/contracts';
 import { Published } from './Published';
 import { IdeaEditor } from './IdeaEditor';
 import { Profile } from './Profile';
@@ -164,7 +165,9 @@ export default function Navigation({ initial, localAccounts = false, publishedEn
     if (!auth && intent && url !== intent.path) setIntent(undefined);
     setShowPicker(false);
   }, [url, auth, intent]);
-  const publicPage = live && publishedEnabled && (name === 'home' || Boolean(publishedId));
+  const requestedPlatform = new URLSearchParams(url.split('?')[1] ?? '').get('platform');
+  const platformFilter: DiscoverPlatform = requestedPlatform==='mobile'||requestedPlatform==='web' ? requestedPlatform : 'all';
+  const publicPage = live && publishedEnabled && (['home','results','search'].includes(name) || Boolean(publishedId));
   const activeFeed = feed.some((x) => x === name);
   const compact = width < 600;
   useLayoutEffect(() => {
@@ -335,7 +338,7 @@ export default function Navigation({ initial, localAccounts = false, publishedEn
     </section>
   );
   function content() {
-    if (publicPage) return <Published key={url} id={publishedId ?? 'latest'} locale={prefs.locale} />;
+    if (publicPage) return <Published key={url} id={publishedId ?? 'latest'} term={route.query} platform={platformFilter} onFilter={value=>go(discoverSearchPath(route.query,value))} locale={prefs.locale} />;
     if (signedIn && ideaEditor && 'accountId' in session) return <IdeaEditor key={session.accountId} account={session.accountId} locale={prefs.locale} />;
     if (signedIn && creation) return group(['idea']);
     if (signedIn && profileMode && 'accountId' in session)
@@ -701,7 +704,7 @@ export default function Navigation({ initial, localAccounts = false, publishedEn
           className="find"
           onSubmit={(e) => {
             e.preventDefault();
-            go(results(query));
+            go(live && publishedEnabled ? discoverSearchPath(query,platformFilter) : results(query));
           }}
         >
           <button type="submit" className="square" aria-label={t.search}>

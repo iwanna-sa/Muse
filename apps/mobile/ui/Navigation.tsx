@@ -53,6 +53,7 @@ import { publishedOrigin, useLocalSession } from './LocalSession';
 import { Directory, Auth, Blocks } from './Screens';
 import { ActionSheet, Product } from './Journeys';
 import { Artwork } from './Artwork';
+import {discoverSearchPath, type DiscoverPlatform} from '@muse/contracts';
 import { Published } from './Published';
 import { IdeaEditor } from './IdeaEditor';
 import { Profile } from './Profile';
@@ -104,6 +105,7 @@ export default function Navigation() {
     setPending(undefined);
   }
   const [query, setQuery] = useState(route.query);
+  useEffect(()=>setQuery(route.query),[route.query]);
   const { enabled, session, hasHandle, pending: ending, reload, logout, profile: requestProfile, intent, remember } = useLocalSession();
   const live = enabled && !review && name !== 'directory';
   const signedIn = 'status' in session && session.status === 'authenticated' && !ending;
@@ -141,7 +143,9 @@ export default function Navigation() {
       };
     }, [live, reload]),
   );
-  const publicPage = live && publishedOrigin && (name === 'home' || Boolean(publishedId));
+  const requestedPlatform = new URLSearchParams(url.split('?')[1] ?? '').get('platform');
+  const platformFilter: DiscoverPlatform = requestedPlatform==='mobile'||requestedPlatform==='web' ? requestedPlatform : 'all';
+  const publicPage = live && publishedOrigin && (['home','results','search'].includes(name) || Boolean(publishedId));
   const home = name === 'home' && !review;
   const feedTab = feed.some((x) => x === name);
   const items = filtered(
@@ -265,17 +269,18 @@ export default function Navigation() {
         style={s.icon}
         accessibilityRole="button"
         accessibilityLabel={t.search}
-        onPress={() => go(results(query))}
+        onPress={() => go(live && publishedOrigin ? discoverSearchPath(query,platformFilter) : results(query))}
       >
         <Feather name="search" size={22} color={colors.text} />
       </Pressable>
       <TextInput
         value={query}
+        maxLength={100}
         autoFocus={name === 'search'}
         onChangeText={setQuery}
         returnKeyType="search"
         accessibilityLabel={t.search}
-        onSubmitEditing={() => go(results(query))}
+        onSubmitEditing={() => go(live && publishedOrigin ? discoverSearchPath(query,platformFilter) : results(query))}
         placeholder={usable < 360 ? t.short : t.placeholder}
         placeholderTextColor={colors.muted}
         style={{ flex: 1, minHeight: 48, fontSize: 14, color: colors.text }}
@@ -289,7 +294,7 @@ export default function Navigation() {
     </View>
   );
   function content() {
-    if (publicPage && publishedOrigin) return <Published key={url} origin={publishedOrigin} id={publishedId ?? 'latest'} go={go} />;
+    if (publicPage && publishedOrigin) return <Published key={url} origin={publishedOrigin} id={publishedId ?? 'latest'} term={route.query} platform={platformFilter} onFilter={value=>go(discoverSearchPath(route.query,value))} go={go} />;
     if (signedIn && ideaEditor && 'accountId' in session) return <IdeaEditor key={session.accountId} account={session.accountId} />;
     if (signedIn && creation) return entry('idea');
     if (signedIn && profileMode && 'accountId' in session)

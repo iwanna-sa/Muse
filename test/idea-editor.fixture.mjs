@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { localAuthStorage } from '../apps/api/src/auth-storage.ts';
 
 export async function verifyIdeas(sql, owner, other) {
-  const { idea, media, published } = localAuthStorage(process.env.MUSE_AUTH_DATABASE_URL);
+  const { idea, media, published, searchPublished } = localAuthStorage(process.env.MUSE_AUTH_DATABASE_URL);
   const read = (who) => idea(who, 'read', {});
   assert.deepEqual(await read(owner), { draft: null });
   const initial = {
@@ -66,7 +66,20 @@ export async function verifyIdeas(sql, owner, other) {
       RAISE EXCEPTION 'Rejected submission exposed'; END IF; END $check$;
     ROLLBACK TO reject_test`);
   assert.equal(await published(draft.id),null);
+  const finds = async (term,platform) =>
+    (await searchPublished(term,platform)).items.some(item=>item.id===draft.id);
+  assert.equal(await finds('รายการ','all'),false);
   sql(decide('approve'));
+  assert.equal(await finds('รายการ','all'),true);
+  assert.equal(await finds('NARA','all'),true);
+  assert.equal(await finds('study','all'),true);
+  assert.equal(await finds('%','all'),false);
+  assert.equal(await finds('study','mobile'),false);
+  sql(`WITH tag AS (INSERT INTO muse_content.tags(label) VALUES ('platform:mobile')
+    ON CONFLICT(label) DO UPDATE SET label=EXCLUDED.label RETURNING id)
+    INSERT INTO muse_content.post_tags SELECT '${draft.id}',3,id FROM tag`);
+  assert.equal(await finds('study','mobile'),true);
+  assert.equal(await finds('study','web'),false);
   assert.ok((await published('latest')).items.some(item=>item.id===draft.id));
   const detail=await published(draft.id);
   assert.equal(detail.credit,'Nara');
@@ -75,6 +88,7 @@ export async function verifyIdeas(sql, owner, other) {
   assert.equal(queued(), '0');
   sql(decide('reject'), false);
   sql(decide('remove'));
+  assert.equal(await finds('study','mobile'),false);
   assert.equal(await published(draft.id),null);
   assert.ok(!(await published('latest')).items.some(item=>item.id===draft.id));
   assert.equal(visible(), '0');

@@ -245,3 +245,27 @@ export * from './profile.ts';
 
 export { contentCursor, parseContentCard, parseContentCursor, type ContentCard, type ContentCursor } from './content.ts';
 export { blankIdea, validIdeaInput, type IdeaDraft, type IdeaFields } from './idea.ts';
+
+export const discoverPlatforms = ['all','mobile','web'] as const;
+export type DiscoverPlatform = typeof discoverPlatforms[number];
+
+export function parseDiscoverSearch(params: URLSearchParams) {
+  const q = (params.get('q') ?? '').trim();
+  const platform = params.get('platform') ?? 'all';
+  if ([...q].length > 100 || q.includes('\0') || !discoverPlatforms.some(value=>value===platform) ||
+      [...params.keys()].some(key=>key!=='q' && key!=='platform') ||
+      params.getAll('q').length>1 || params.getAll('platform').length>1) return null;
+  return {q,platform:platform as DiscoverPlatform};
+}
+
+export function discoverQuery(q:string,platform:DiscoverPlatform) {
+  const params=new URLSearchParams();
+  if(q.trim()) params.set('q',q.trim());
+  if(platform!=='all') params.set('platform',platform);
+  const query=params.toString();
+  return query ? `?${query}` : '';
+}
+
+export function discoverSearchPath(q:string,platform:DiscoverPlatform) {
+  return (q.trim()?'/search/results':'/search')+discoverQuery(q,platform);
+}

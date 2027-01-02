@@ -82,6 +82,12 @@ SELECT encode(muse_auth.read_local_image(${args}, :'variant'),'base64');`,
   };
   return {
     media,
+    async searchPublished(q:string, platform:string) {
+      const data=await run(String.raw`\getenv q MUSE_QUERY
+\getenv platform MUSE_PLATFORM
+SELECT muse_auth.search_published_ideas(:'q',:'platform');`,{MUSE_QUERY:q,MUSE_PLATFORM:platform});
+      return JSON.parse(data);
+    },
     async published(id: string) {
       const result = await run(String.raw`\getenv key MUSE_POST
 SELECT muse_auth.published_idea(NULLIF(:'key','latest')::uuid);`, { MUSE_POST: id });

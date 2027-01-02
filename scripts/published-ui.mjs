@@ -11,7 +11,11 @@ export async function checkPublished(probe,next) {
   let published=true;
   const upstream=createServer((req,res)=>{
     res.setHeader('Content-Type','application/json');
-    if(req.url==='/v1/discover/latest') return res.end(JSON.stringify({items:published?[card]:[]}));
+    const {pathname,searchParams}=new URL(req.url,'http://localhost');
+    if(pathname==='/v1/discover/latest') {
+      const matches=(!searchParams.has('q') || searchParams.get('q')==='Guest') && searchParams.get('platform')!=='mobile';
+      return res.end(JSON.stringify({items:published && matches?[card]:[]}));
+    }
     if(published && req.url===`/v1/discover/thumb-${id}`) {
       res.setHeader('Content-Type','image/webp');
       return res.end(image);
@@ -33,6 +37,14 @@ export async function checkPublished(probe,next) {
         const link=page.getByRole('link',{name:card.title});
         await link.waitFor();
         assert.equal(await link.locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth;}),4);
+        await page.getByRole('searchbox').first().fill('Guest');
+        await page.getByRole('searchbox').first().press('Enter');
+        await page.waitForURL('**/search/results?q=Guest');
+        await page.getByRole('button',{name:'Mobile',exact:true}).click();
+        await page.getByText('No matching ideas.').waitFor();
+        await page.reload();
+        await page.getByText('No matching ideas.').waitFor();
+        await page.getByRole('button',{name:'Web',exact:true}).click();
         await link.click();
         await page.getByRole('heading',{name:card.title}).waitFor();
         await page.getByText('A local original.').waitFor();
