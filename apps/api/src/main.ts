@@ -19,7 +19,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  validIdeaInput, authActions, validSessionToken, health, foundationStatus, readConfig, type AuthAction, type FoundationStatus, type SessionResult, type ProfileResult,
+  parseDiscoverSearch, validIdeaInput, authActions, validSessionToken, health, foundationStatus, readConfig, type AuthAction, type FoundationStatus, type SessionResult, type ProfileResult,
 } from '@muse/contracts';
 import { mediaHandler } from './media-http.js';
 import { parsePort } from './port.js';
@@ -86,12 +86,12 @@ function reply(response: ServerResponse, status: number, value: unknown) {
   response.setHeader('Content-Type', 'application/json');
   response.end(JSON.stringify(value));
 }
-function authRequest(request: IncomingMessage, json: boolean) {
+function authRequest(request: IncomingMessage, json: boolean, allowQuery = false) {
   return request.headers.host === `127.0.0.1:${port}` &&
     request.headers.origin === undefined &&
     request.headers.cookie === undefined &&
     request.headers['sec-fetch-site'] === undefined &&
-    !request.url?.includes('?') &&
+    (allowQuery || !request.url?.includes('?')) &&
     (!json || request.headers['content-type']?.split(';')[0]?.trim().toLowerCase() === 'application/json');
 }
 function bearer(request: IncomingMessage) {
@@ -209,11 +209,13 @@ class DiscoverController {
     res.setHeader('Cache-Control','no-store');
     const thumbnail = key.startsWith('thumb-');
     const id = thumbnail ? key.slice(6) : key;
-    if (!storage || process.env.MUSE_MEDIA_MODE !== 'local-images' || !authRequest(req,false) ||
+    if (!storage || process.env.MUSE_MEDIA_MODE !== 'local-images' || !authRequest(req,false,key==='latest') ||
       !((!thumbnail && id === 'latest') || /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)))
       return reply(res,404,{error:'not_found'});
     try {
-      const value = await storage.published(id);
+      const query=parseDiscoverSearch(new URL(req.url ?? '/', 'http://localhost').searchParams);
+      if (!query) return reply(res,400,{error:'invalid_input'});
+      const value = key==='latest' ? await storage.searchPublished(query.q,query.platform) : await storage.published(id);
       if (value && thumbnail) {
         res.setHeader('Content-Type','image/webp');
         return res.end(Buffer.from(value.image,'base64'));
