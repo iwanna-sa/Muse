@@ -9,9 +9,9 @@ export function Published({id,locale,term,platform,onFilter}:{term:string;platfo
   const noMatches=locale==='th'?'ไม่พบไอเดียที่ตรงกับการค้นหา':'No matching ideas.';
   const {state,retry}=usePublished('/api/discover/'+encodeURIComponent(id)+suffix);
   return <section className="notice">
-    {id==='latest' && <div className="pills" role="group" aria-label={locale==='th'?'แพลตฟอร์ม':'Platform'}>
+    {id==='latest' && <fieldset className="pills" aria-label={locale==='th'?'แพลตฟอร์ม':'Platform'}>
       {discoverPlatforms.map(value=><button type="button" key={value} aria-pressed={platform===value} onClick={()=>onFilter(value)}>{labels[value]}</button>)}
-    </div>}
+    </fieldset>}
     {id!=='latest' && <a href="/">{t.back}</a>}
     {state.status==='list' ? <><h2>{t.heading}</h2>{state.items.length
       ? <ul className="published-grid">{state.items.map(item=><li key={item.id}><a href={`/published/${item.id}`}><img loading="lazy" alt="" src={`/api/discover/thumb-${item.id}`}/><strong>{item.title}</strong></a><small>{item.credit}</small></li>)}</ul>
