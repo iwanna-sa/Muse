@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { postgres } from './auth-postgres.mjs';
 
 const [action, id, version, output, ...rest] = process.argv.slice(2);
-const usage = 'Use queue, inspect UUID VERSION NEW.webp, or approve|reject|remove UUID VERSION.';
+const usage = 'Use queue, inspect UUID VERSION NEW.webp, or approve UUID VERSION [mobile|web|both], or reject|remove UUID VERSION.';
 if (action === 'queue' && !id) {
   console.log(postgres(`SELECT row_to_json(q) FROM (
     SELECT id, version, title, submitted_at FROM muse_content.idea_review_queue
@@ -23,8 +23,13 @@ if (action === 'queue' && !id) {
     const {thumbnail,...metadata} = JSON.parse(row);
     writeFileSync(output,Buffer.from(thumbnail,'base64'),{flag:'wx',mode:0o600});
     console.log(JSON.stringify(metadata));
-  } else if (['approve','reject','remove'].includes(action) && !output) {
-    postgres(`SELECT muse_content.decide_idea('${id}',${version},'${action}');`);
+  } else if (['approve','reject','remove'].includes(action) && (!output || (action==='approve' && ['mobile','web','both'].includes(output)))) {
+    const labels=output==='both'?['mobile','web']:output?[output]:[];
+    const tags=labels.map(platform=>`
+      INSERT INTO muse_content.tags(label) VALUES ('platform:${platform}') ON CONFLICT DO NOTHING;
+      INSERT INTO muse_content.post_tags(post_id,version,tag_id)
+      SELECT '${id}',${version},id FROM muse_content.tags WHERE label='platform:${platform}' ON CONFLICT DO NOTHING;`).join('\n');
+    postgres(`${tags} SELECT muse_content.decide_idea('${id}',${version},'${action}');`);
     console.log(`${action} recorded for ${id} version ${version}`);
   } else throw Error(usage);
 }
